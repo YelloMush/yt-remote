@@ -4,7 +4,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/hero-light.png">
-  <img src="docs/readme/hero-light.png" alt="YT Remote: control YouTube on your laptop from bed" width="100%">
+  <img src="docs/readme/hero-light.png" alt="Stay in bed! Run YouTube. A hand in pyjamas holds a phone running YT Remote, with a sleepy moon and play button beside it" width="100%">
 </picture>
 </p>
 
@@ -79,7 +79,12 @@ No ads, no account, no tracking. Your phone talks straight to your laptop over y
 
 - The touchpad is a black screen you can use without looking: tap to pause, swipe up or down for
   volume, sideways to skip.
-- Everything is dark, and a dim button makes it darker still.
+- The dim button turns off the backdrop and darkens everything else.
+
+**Easy on the eyes**
+
+- A liquid glass look: the video's artwork lights the screen, and the controls float over it.
+- Drag the droplet in the tab bar to slide between screens.
 
 **It just connects**
 
@@ -175,6 +180,7 @@ on the laptop itself can answer them. The app is about 200 KB.
 | v1.0 | Nov 2026 | The remote, search and the sleep timer, as a web page |
 | v1.1 | Dec 2026 | Fullscreen, the queue, your own feeds, laptop volume and the touchpad |
 | v1.2 | Dec 2026 | The Android app: lock-screen controls, volume buttons, sharing and finding the laptop by itself |
+| v1.3 | Dec 2026 | A new look in liquid glass |
 | next | maybe | More ideas are in [IDEAS.md](IDEAS.md) |
 
 What changed in each version is in the [changelog](CHANGELOG.md).

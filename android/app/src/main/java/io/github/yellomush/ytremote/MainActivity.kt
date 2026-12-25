@@ -24,6 +24,8 @@ class MainActivity : Activity(), Remote.Listener {
     private lateinit var web: WebView
     private var pageReady = false
     private var pairLink: JSONObject? = null
+    private var barTop = 0
+    private var barBottom = 0
 
     @SuppressLint("SetJavaScriptEnabled") // only ever shows the app's own page
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,18 +47,32 @@ class MainActivity : Activity(), Remote.Listener {
         val frame = FrameLayout(this)
         frame.setBackgroundColor(Color.BLACK)
         frame.addView(web)
-        // keep clear of the status bar, navigation bar, camera cutout and keyboard
+        // The page draws behind the status and navigation bars, and keeps its own controls clear of them.
+        // Only the keyboard and a cutout at the side make it smaller.
         frame.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
-                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                v.setPadding(i.left, i.top, i.right, i.bottom)
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+                v.setPadding(bars.left, 0, bars.right, keyboard)
+                setBars(bars.top, if (keyboard > 0) 0 else bars.bottom)
                 WindowInsets.CONSUMED
             } else {
                 @Suppress("DEPRECATION")
-                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-                @Suppress("DEPRECATION")
-                insets.consumeSystemWindowInsets()
+                with(insets) {
+                    // before Android 11 the keyboard and navigation bar come as one number
+                    val keyboard = systemWindowInsetBottom - stableInsetBottom
+                    v.setPadding(systemWindowInsetLeft, 0, systemWindowInsetRight, if (keyboard > 0) systemWindowInsetBottom else 0)
+                    setBars(systemWindowInsetTop, if (keyboard > 0) 0 else systemWindowInsetBottom)
+                    consumeSystemWindowInsets()
+                }
             }
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            @Suppress("DEPRECATION")
+            frame.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         }
         setContentView(frame)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -127,7 +143,19 @@ class MainActivity : Activity(), Remote.Listener {
         if (pageReady) web.evaluateJavascript("onApp($json)", null)
     }
 
+    private fun setBars(top: Int, bottom: Int) {
+        barTop = top
+        barBottom = bottom
+        if (pageReady) sendBars()
+    }
+
+    private fun sendBars() {
+        val density = resources.displayMetrics.density
+        web.evaluateJavascript("onInsets(${barTop / density}, ${barBottom / density})", null)
+    }
+
     private fun hello() {
+        sendBars()
         toPage(Remote.connInfo())
         Remote.post(JSONObject().put("type", "hello"))
     }

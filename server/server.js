@@ -18,6 +18,15 @@ const PORT = Number(process.env.PORT) || 8787;
 const CONFIG_PATH = process.env.YT_REMOTE_CONFIG || path.join(__dirname, 'config.json');
 const PUBLIC_DIR = path.join(__dirname, '..', 'remote');
 
+// One bad moment shouldn't leave you without a remote at night: note it down and carry on
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  try { fs.appendFileSync(path.join(__dirname, 'error.log'), `${new Date().toISOString()} ${e && e.stack || e}\n\n`); } catch {}
+});
+function parse(raw) {
+  try { const m = JSON.parse(raw); return m && typeof m === 'object' ? m : null; } catch { return null; }
+}
+
 // ---------- config / PIN ----------
 function loadConfig() {
   let cfg = {};
@@ -223,7 +232,7 @@ function onExt(ws) {
   updateWatch();
 
   ws.on('message', (raw) => {
-    let msg; try { msg = JSON.parse(raw); } catch { return; }
+    const msg = parse(raw); if (!msg) return;
     if (msg.type === 'status') {
       const news = isNews(lastStatus, msg.status);
       lastStatus = msg.status;
@@ -273,7 +282,7 @@ function onRemote(ws) {
   updateWatch();
 
   ws.on('message', async (raw) => {
-    let msg; try { msg = JSON.parse(raw); } catch { return; }
+    const msg = parse(raw); if (!msg) return;
     switch (msg.type) {
       case 'hello': // the app's screen just opened and needs everything again
         sendState(ws);

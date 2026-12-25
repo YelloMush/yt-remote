@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3.0 · 2026-12-25 · Liquid glass
+
+- A new look in glass: the video's artwork softly lights the whole screen, and the tab bar, mini player and dialogs float over it and bend what scrolls beneath them.
+- The droplet in the tab bar and the pickers slides to your choice. You can also drag it.
+- The touchpad has its own button beside the tab bar. It stays pure black, and the dim button turns the backdrop off.
+- The app fills the whole screen, behind the status bar.
+- Sharing from YouTube opens a glass sheet at the bottom, within reach of your thumb.
+- The server ignores malformed messages instead of stopping, and notes unexpected errors in `server/error.log`.
+
 ## v1.2.0 · 2026-12-25 · The Android app
 
 - A real Android app, with the same screens as the web page.

@@ -14,142 +14,195 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
   :root {
-    --bg: #000; --card: #121212; --card2: #1c1c1c; --line: #2a2a2a;
-    --text: #ececec; --muted: #8f8f8f; --accent: #e8453c; --accent-dim: #3a1513; --ok: #3ecf6e;
-    --radius: 18px; --nav: 64px; --safe-b: env(safe-area-inset-bottom, 0px);
+    --text: rgba(255,255,255,.96); --muted: rgba(235,235,245,.64); --accent: #ff5a4f; --tint: #dc3a30; --ok: #30d158;
+    --fill: rgba(255,255,255,.1); --nav: 66px; --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+    --rim: linear-gradient(135deg, rgba(255,255,255,.6), rgba(255,255,255,.12) 28%, rgba(255,255,255,.05) 62%, rgba(255,255,255,.34));
+    --spring: cubic-bezier(.3, 1.45, .5, 1);
+  }
+  @supports (transition-timing-function: linear(0, 1)) {
+    :root { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.4%, 1.089 25.9%, 1.079 30.4%, 1.012 43.5%, .995 52%, .998 70%, 1); }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { padding: max(12px, env(safe-area-inset-top)) 16px calc(var(--nav) + var(--safe-b) + 20px); max-width: 520px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
-  body.has-mini { padding-bottom: calc(var(--nav) + var(--safe-b) + 84px); }
-  button { font: inherit; color: inherit; background: var(--card2); border: 0; border-radius: 14px; cursor: pointer; touch-action: manipulation; padding: 0; }
-  button:active { transform: scale(0.96); filter: brightness(1.3); }
+  html { background: #000; }
+  body { margin: 0 auto; color: var(--text); font: 15px/1.35 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; padding: calc(var(--safe-t) + 6px) 16px calc(var(--nav) + var(--safe-b) + 36px); max-width: 520px; user-select: none; -webkit-user-select: none; }
+  /* keeps the clock readable when the page scrolls under it */
+  body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: calc(var(--safe-t) * 1.7); background: linear-gradient(rgba(0,0,0,.7), transparent); pointer-events: none; z-index: 3; }
+  body.has-mini { padding-bottom: calc(var(--nav) + var(--safe-b) + 104px); }
+  button { position: relative; font: inherit; color: inherit; background: var(--fill); border: 0; border-radius: 18px; cursor: pointer; touch-action: manipulation; padding: 0; transition: transform .5s var(--spring), background-color .3s; }
+  button:active { transform: scale(1.05); background-color: rgba(255,255,255,.24); transition-duration: .12s; }
   /* only once someone is really using a keyboard: Android shows the ring after typing a PIN otherwise */
   :focus-visible { outline: none; }
-  input:focus { border-color: #e8453c; }
-  body.keys :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  body.keys :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   svg { width: 26px; height: 26px; fill: currentColor; display: block; }
 
-  header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-height: 40px; }
-  .conn { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); flex: 1; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #666; flex: none; }
-  .dot.on { background: var(--ok); } .dot.off { background: var(--accent); }
-  .icon-btn { width: 44px; height: 40px; display: grid; place-items: center; background: transparent; color: var(--muted); }
-  .icon-btn svg { width: 22px; height: 22px; }
-  .timer-badge { height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-variant-numeric: tabular-nums; background: var(--accent-dim); color: #ffb4ae; }
+  /* The video's own artwork, blurred, lights the whole room behind the glass */
+  .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(90% 55% at 15% 0%, #35204a, transparent), radial-gradient(90% 50% at 100% 35%, #4a1f22, transparent), radial-gradient(110% 60% at 30% 100%, #152a4a, transparent), #08070c; transition: opacity .6s; }
+  .ambient canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+  .ambient canvas.on { opacity: 1; }
+  .ambient::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.34), rgba(0,0,0,.42) 45%, rgba(0,0,0,.62)); }
 
-  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
-  .banner { background: var(--accent-dim); color: #ffb4ae; border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+  /* Glass. Panels sit on a backdrop that's already blurred, so they only need light and an edge.
+     Only .float, which content scrolls under, pays for a real backdrop filter. */
+  .glass { position: relative; background: linear-gradient(165deg, rgba(255,255,255,.17), rgba(255,255,255,.07) 45%, rgba(255,255,255,.1)); box-shadow: 0 10px 34px rgba(0,0,0,.26), inset 0 0 14px rgba(255,255,255,.05); }
+  .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--rim); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+  .float { background: linear-gradient(165deg, rgba(70,68,78,.42), rgba(24,23,29,.5)); -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8); box-shadow: 0 10px 34px rgba(0,0,0,.4), inset 0 0 14px rgba(255,255,255,.07); }
+  @media (prefers-reduced-transparency: reduce) { .float { background: #232227; } }
+
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; min-height: 44px; }
+  .conn { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; min-width: 0; height: 44px; padding: 0 16px; border-radius: 22px; margin-right: auto; }
+  #connLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #8e8e93; flex: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); } .dot.off { background: var(--accent); }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .icon-btn svg { width: 21px; height: 21px; }
+  .timer-badge { height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; background-color: rgba(220,58,48,.4); flex: none; }
+
+  .card { border-radius: 30px; padding: 14px; margin-bottom: 14px; }
+  .banner { border-radius: 24px; padding: 12px 16px; margin-bottom: 14px; font-size: 14px; background-color: rgba(220,58,48,.34); }
   .stable { font-size: 14px; }
-  .stable p { margin: 0 0 10px; }
+  .stable p { margin: 0 0 12px; }
   .pair-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .pair-btns button { height: 46px; }
-  .primary { background: var(--accent); color: #fff; font-weight: 600; }
+  .pair-btns button { height: 50px; border-radius: 25px; font-weight: 500; }
+  .primary, .pair-btns .primary { background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 55%), var(--tint); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 12px rgba(255,255,255,.12); }
+
+  main { animation: arrive .5s var(--spring); }
+  @keyframes arrive { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 
   /* now playing */
-  .art { width: 100%; aspect-ratio: 16/9; border-radius: 12px; background: var(--card2) center/cover no-repeat; margin-bottom: 12px; max-height: 26vh; }
-  .title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .channel { color: var(--muted); font-size: 13px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now { margin-bottom: 14px; }
+  .art { width: 100%; aspect-ratio: 16/9; border-radius: 26px; background: rgba(255,255,255,.07) center/cover no-repeat; margin-bottom: 12px; max-height: 22vh; box-shadow: 0 16px 44px rgba(0,0,0,.42); }
+  .title { font-size: 20px; line-height: 1.25; letter-spacing: -.01em; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .channel { color: var(--muted); font-size: 15px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; margin: 0; touch-action: none; }
-  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) 0/var(--p, 0%) 100% no-repeat, #333; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; }
-  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #333; }
-  input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
-  input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; }
-  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -6px; font-variant-numeric: tabular-nums; }
+  /* sliders: a white capsule that turns to glass while it's held */
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; background: transparent; margin: 0; touch-action: none; }
+  input[type=range]::-webkit-slider-runnable-track { height: 7px; border-radius: 4px; background: linear-gradient(#fff, #fff) 0/calc(17px + (100% - 34px) * var(--p, 0)) 100% no-repeat, rgba(255,255,255,.22); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 22px; margin-top: -7.5px; border-radius: 11px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); transition: transform .45s var(--spring), background-color .2s; }
+  input[type=range]:active::-webkit-slider-thumb { transform: scale(1.4); background: rgba(255,255,255,.3); box-shadow: 0 4px 16px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.65), inset 0 0 8px rgba(255,255,255,.5); }
+  input[type=range]::-moz-range-track { height: 7px; border-radius: 4px; background: rgba(255,255,255,.22); }
+  input[type=range]::-moz-range-progress { height: 7px; border-radius: 4px; background: #fff; }
+  input[type=range]::-moz-range-thumb { width: 34px; height: 22px; border: 0; border-radius: 11px; background: #fff; }
+  #seek { margin-top: 2px; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
 
-  .transport { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr; gap: 8px; align-items: center; margin-top: 10px; }
-  .transport button { height: 62px; display: grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .transport .big { height: 78px; border-radius: 26px; background: var(--accent); color: #fff; }
-  .transport .big svg { width: 40px; height: 40px; }
+  .transport { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .transport button { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .transport .big { width: 86px; height: 86px; background: linear-gradient(165deg, rgba(255,255,255,.34), rgba(255,255,255,0) 50%), rgba(224,56,46,.86); box-shadow: 0 10px 34px rgba(220,58,48,.32), inset 0 0 18px rgba(255,255,255,.18); }
+  .transport .big svg { width: 42px; height: 42px; }
 
   .vol { display: grid; grid-template-columns: 50px 50px 1fr 50px; gap: 10px; align-items: center; }
-  .vol button { height: 50px; display: grid; place-items: center; }
-  .vol .on { color: var(--accent); }
-  .vol-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: var(--muted); gap: 10px; }
-  .vol-head output { font-variant-numeric: tabular-nums; }
+  .vol button { height: 50px; border-radius: 25px; display: grid; place-items: center; }
+  .vol .on { background: #fff; color: #000; }
+  .vol-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 15px; color: var(--muted); gap: 10px; }
+  .vol-head .seg { width: 190px; }
+  .vol-head output { font-variant-numeric: tabular-nums; padding-right: 6px; }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { padding: 0 14px; min-height: 44px; border-radius: 999px; font-size: 14px; }
-  .chip.on { background: var(--accent); color: #fff; }
-  .chip.ad { background: #f5c518; color: #000; font-weight: 600; }
+  .tools { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
+  .tool { background: none; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 2px 0; }
+  .tool:active { background: none; }
+  .tool span { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 600; color: var(--text); transition: background-color .3s, color .3s; }
+  .tool svg { width: 24px; height: 24px; }
+  .tool.on span { background: rgba(255,255,255,.94); color: #000; }
+  .ad { width: 100%; height: 52px; border-radius: 26px; margin-bottom: 14px; background: #ffd60a; color: #000; font-weight: 600; }
 
-  h2 { font-size: 14px; color: var(--muted); margin: 0; font-weight: 600; }
-  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .card-head button { background: transparent; color: var(--muted); font-size: 13px; padding: 8px; margin: -8px; }
+  h2 { font-size: 15px; color: var(--text); margin: 0; font-weight: 600; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .card-head button { background: transparent; color: var(--muted); font-size: 14px; padding: 8px; margin: -8px; }
 
-  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--card2); padding: 4px; border-radius: 14px; }
-  .seg button { background: transparent; min-height: 40px; padding: 0 10px; font-size: 13px; border-radius: 10px; color: var(--muted); }
-  .seg button.on { background: #363636; color: var(--text); }
+  /* Pickers and the tab bar share a droplet (::before) that slides to the chosen button, or follows your finger */
+  .slide { --i: 0; --n: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; touch-action: pan-y; }
+  .slide::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 999px; transform: translateX(calc(var(--i) * 100%)); transition: transform .55s var(--spring), background-color .3s; background: rgba(255,255,255,.17); box-shadow: inset 0 1px 1px rgba(255,255,255,.4), inset 0 -1px 1px rgba(255,255,255,.14), 0 2px 10px rgba(0,0,0,.2); }
+  .slide.held::before { transform: translateX(calc(var(--i) * 100%)) scale(1.07, 1.14); transition-duration: .16s; transition-timing-function: ease-out; background-color: rgba(255,255,255,.26); }
+  .slide button { background: none; }
+  .slide.held button { transform: none; }
+  .seg { position: relative; background: rgba(0,0,0,.24); border-radius: 23px; box-shadow: inset 0 1px 3px rgba(0,0,0,.3); }
+  .seg button { min-height: 38px; padding: 0 6px; font-size: 14px; font-weight: 500; border-radius: 19px; color: var(--muted); }
+  .seg button.on { color: var(--text); font-weight: 600; }
 
   /* sleep */
-  .countdown { font-size: 52px; font-weight: 300; font-variant-numeric: tabular-nums; text-align: center; }
-  .timer-sub { color: var(--muted); font-size: 14px; margin: 2px 0 14px; text-align: center; }
-  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 8px; }
-  .presets button { height: 58px; font-size: 16px; }
-  .wide { width: 100%; height: 50px; }
-  .label { color: var(--muted); font-size: 13px; margin: 16px 0 8px; }
-  .check { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 14px; min-height: 44px; margin-top: 6px; }
-  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .countdown { font-size: 76px; line-height: 1.1; letter-spacing: -.03em; font-weight: 200; font-variant-numeric: tabular-nums; text-align: center; padding-top: 8px; }
+  .timer-sub { color: var(--muted); font-size: 15px; margin: 4px 0 20px; text-align: center; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 10px; }
+  .presets button { height: 60px; font-size: 16px; font-weight: 500; border-radius: 22px; }
+  .wide { width: 100%; height: 52px; border-radius: 26px; font-weight: 500; }
+  .label { color: var(--muted); font-size: 14px; margin: 18px 0 8px; }
+  .check { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 15px; min-height: 48px; margin-top: 8px; }
+  .check input { -webkit-appearance: none; appearance: none; flex: none; width: 58px; height: 32px; margin: 0; border-radius: 16px; background: rgba(255,255,255,.18); position: relative; transition: background-color .3s; }
+  .check input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 34px; height: 26px; border-radius: 13px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: transform .5s var(--spring); }
+  .check input:checked { background: var(--ok); }
+  .check input:checked::before { transform: translateX(18px); }
+  .plain { background: transparent; color: var(--muted); }
 
   /* browse */
-  #feedSeg { margin-bottom: 10px; }
-  form.search { display: flex; gap: 8px; margin-bottom: 10px; }
-  form.search input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2); color: var(--text); padding: 0 14px; font: inherit; font-size: 16px; }
-  form.search button { width: 56px; height: 48px; display: grid; place-items: center; }
+  #feedSeg { position: sticky; top: calc(var(--safe-t) + 8px); z-index: 4; margin-bottom: 14px; }
+  #feedSeg.float { background: linear-gradient(165deg, rgba(70,68,78,.42), rgba(24,23,29,.5)); }
+  form.search { display: flex; gap: 8px; margin-bottom: 14px; }
+  form.search input { flex: 1; min-width: 0; height: 50px; border-radius: 25px; border: 0; background: var(--fill); color: var(--text); padding: 0 18px; font: inherit; font-size: 16px; }
+  ::-webkit-search-cancel-button { display: none; }
+  ::placeholder { color: var(--muted); }
+  form.search button { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; }
   .row { display: flex; align-items: center; gap: 4px; }
-  .play { flex: 1; min-width: 0; display: flex; gap: 10px; text-align: left; background: transparent; padding: 6px 0; border-radius: 12px; align-items: flex-start; }
-  .rthumb { width: 128px; aspect-ratio: 16/9; flex: none; border-radius: 9px; background: var(--card2) center/cover no-repeat; position: relative; }
-  .row.small .rthumb { width: 76px; }
-  .len { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.8); font-size: 11px; padding: 1px 4px; border-radius: 4px; }
+  .play { flex: 1; min-width: 0; display: flex; gap: 12px; text-align: left; background: transparent; padding: 7px 0; align-items: center; }
+  .play:active { transform: scale(.98); background: transparent; }
+  .rthumb { width: 136px; aspect-ratio: 16/9; flex: none; border-radius: 16px; background: rgba(255,255,255,.08) center/cover no-repeat; position: relative; }
+  .row.small .rthumb { width: 80px; border-radius: 12px; }
+  .len { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.72); font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 8px; }
   .rmeta { min-width: 0; flex: 1; }
-  .rtitle { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .rsub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rtitle { font-size: 15px; font-weight: 500; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .rsub { font-size: 13px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .side { width: 44px; height: 48px; flex: none; display: grid; place-items: center; background: transparent; color: var(--muted); }
   .side.done { color: var(--ok); }
-  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 28px 12px; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
 
   .laptop { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .laptop button { height: 54px; }
+  .laptop button { height: 54px; border-radius: 27px; font-weight: 500; }
 
-  /* bottom bar */
-  .dock { position: fixed; left: 0; right: 0; bottom: 0; background: #0b0b0b; border-top: 1px solid var(--line); padding-bottom: var(--safe-b); z-index: 5; }
-  .dock-in { max-width: 520px; margin: 0 auto; }
-  nav { display: grid; grid-template-columns: repeat(4, 1fr); height: var(--nav); }
-  nav button { background: transparent; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 0; }
-  nav button.on { color: var(--text); }
-  nav button.on svg { color: var(--accent); }
-  .mini { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--line); }
-  .mini .mtitle { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mini button { width: 48px; height: 46px; display: grid; place-items: center; }
+  /* bottom: what's playing, the tab bar, and the touchpad as a button of its own */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 26px 14px calc(var(--safe-b) + 12px); background: linear-gradient(transparent, rgba(0,0,0,.6)); pointer-events: none; }
+  .dock-in { max-width: 492px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  .dock-in > * { pointer-events: auto; }
+  nav { position: relative; height: var(--nav); border-radius: 33px; }
+  nav button { color: var(--text); font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 29px; }
+  nav button.on { color: #ff7a70; }
+  .fab { width: var(--nav); height: var(--nav); border-radius: 50%; display: grid; place-items: center; }
+  .mini { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; height: 58px; padding: 0 8px; border-radius: 29px; animation: arrive .5s var(--spring); }
+  .mini .mart { width: 62px; height: 40px; border-radius: 20px; background: rgba(255,255,255,.1) center/cover no-repeat; flex: none; margin-right: 8px; }
+  .mini .mtitle { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini button { width: 46px; height: 46px; border-radius: 50%; background: none; display: grid; place-items: center; }
 
-  /* touchpad */
-  .pad { position: fixed; inset: 0; background: #000; z-index: 8; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 var(--safe-b); touch-action: none; }
+  /* touchpad: stays pure black on purpose, it's for the dark */
+  .pad { position: fixed; inset: 0; background: #000; z-index: 8; display: flex; flex-direction: column; padding: var(--safe-t) 0 var(--safe-b); touch-action: none; }
   .pad-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; touch-action: none; }
-  .pad-big { font-size: 56px; font-weight: 300; font-variant-numeric: tabular-nums; color: #b5b5b5; min-height: 76px; }
+  .pad-big { font-size: 72px; line-height: 1.1; font-weight: 200; font-variant-numeric: tabular-nums; color: #b5b5b5; min-height: 84px; }
   .pad-hint { color: #6e6e6e; font-size: 14px; line-height: 1.7; }
   .pad-title { color: #6e6e6e; font-size: 13px; max-width: 300px; margin-bottom: 20px; }
-  .pad-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 16px 16px; }
-  .pad-btns button { height: 58px; background: #0e0e0e; color: #8a8a8a; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .pad-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 16px 16px; }
+  .pad-btns button { height: 60px; border-radius: 30px; background: #0b0b0b; box-shadow: inset 0 0 0 1px #1f1f1f; color: #8a8a8a; font-size: 14px; font-variant-numeric: tabular-nums; }
 
-  .overlay { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
-  .pair { width: 100%; max-width: 340px; text-align: center; }
-  .pair input { width: 100%; height: 60px; font-size: 28px; letter-spacing: 10px; text-align: center; border-radius: 16px; border: 1px solid var(--line); background: var(--card2); color: var(--text); margin: 16px 0 12px; }
-  .pair button { width: 100%; height: 52px; }
-  .pair input.host { height: 50px; font-size: 16px; letter-spacing: 0; margin: 12px 0 0; }
-  .pair .link { background: transparent; color: var(--muted); font-size: 13px; height: 40px; }
-  .pair .hostbtn { margin-top: 12px; border: 1px solid var(--line); }
-  .pair .hostbtn.on { border-color: var(--accent); }
-  .pair .err { color: #ff8a80; min-height: 20px; font-size: 14px; margin-bottom: 8px; }
-  .confirm { width: 100%; max-width: 340px; background: var(--card); border-radius: var(--radius); padding: 18px; text-align: center; }
-  .confirm .pair-btns { margin-top: 16px; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; background: rgba(0,0,0,.45); animation: fade .25s; }
+  #pairOverlay { background: radial-gradient(90% 55% at 15% 0%, #35204a, transparent), radial-gradient(90% 50% at 100% 35%, #4a1f22, transparent), radial-gradient(110% 60% at 30% 100%, #152a4a, transparent), #08070c; }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { width: 100%; max-width: 360px; border-radius: 36px; padding: 24px 20px 20px; text-align: center; animation: arrive .5s var(--spring); }
+  .sheet h1 { font-size: 22px; letter-spacing: -.01em; margin: 0; }
+  .pair input { width: 100%; height: 64px; font-size: 28px; font-weight: 500; letter-spacing: 10px; text-align: center; border-radius: 24px; border: 1.5px solid transparent; background: rgba(0,0,0,.28); color: var(--text); margin: 14px 0 10px; }
+  .pair input:focus { border-color: rgba(255,255,255,.5); }
+  .pair button { width: 100%; height: 54px; border-radius: 27px; }
+  .pair input.host { height: 54px; font-size: 16px; letter-spacing: 0; margin: 16px 0 0; }
+  .pair .link { background: transparent; color: var(--muted); font-size: 14px; height: 42px; }
+  .pair .hostbtn { margin-top: 16px; font-weight: 500; box-shadow: inset 0 0 0 1px transparent; }
+  .pair .hostbtn + .hostbtn { margin-top: 8px; }
+  .pair .hostbtn.on { background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75); }
+  .pair .err { color: #ff9d95; min-height: 20px; font-size: 14px; margin-bottom: 8px; }
+  .sheet .pair-btns { margin-top: 20px; }
 
-  .toast { position: fixed; left: 50%; bottom: calc(var(--nav) + var(--safe-b) + 20px); transform: translateX(-50%) translateY(12px); background: #2f2f2f; padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; width: max-content; max-width: calc(100% - 32px); z-index: 20; }
+  .toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 10px); transform: translateX(-50%) translateY(-90px) scale(.8); padding: 13px 22px; border-radius: 24px; font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .25s, transform .6s var(--spring); pointer-events: none; width: max-content; max-width: calc(100% - 32px); z-index: 20; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
-  /* an overlay instead of a filter: filters on <body> break fixed positioning */
+
+  /* dim: no backdrop light, and an overlay instead of a filter (filters on <body> break fixed positioning) */
+  body.dim .ambient { opacity: 0; }
   body.dim::after { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.5); pointer-events: none; z-index: 30; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition-duration: .01s !important; } }
 </style>
 </head>
 <body>
@@ -170,46 +223,54 @@
   <symbol id="i-remote" viewBox="0 0 24 24"><path d="M8 1h8a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm4 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-2 9v2h4v-2zm0 4v2h4v-2z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z"/></symbol>
   <symbol id="i-pad" viewBox="0 0 24 24"><path d="M12 2 8 6h3v5H6V8l-4 4 4 4v-3h5v5H8l4 4 4-4h-3v-5h5v3l4-4-4-4v3h-5V6h3z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><path d="M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zm1 7v2h4v-2zm6 0v2h6v-2zm-6 4v2h8v-2zm10 0v2h2v-2z"/></symbol>
+  <symbol id="i-theater" viewBox="0 0 24 24"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 2v8h16V8z"/></symbol>
+  <defs id="lenses"></defs>
 </svg>
 
+<div class="ambient" id="ambient" aria-hidden="true"><canvas width="48" height="80"></canvas><canvas width="48" height="80"></canvas></div>
+
 <header>
-  <div class="conn"><span id="dot" class="dot"></span><span id="connLabel" role="status">Connecting…</span></div>
-  <button class="timer-badge" id="timerBadge" hidden aria-label="Sleep timer"></button>
-  <button class="icon-btn" id="dimBtn" aria-label="Dim this page"><svg><use href="#i-sun"/></svg></button>
+  <div class="conn glass"><span id="dot" class="dot"></span><span id="connLabel" role="status">Connecting…</span></div>
+  <button class="timer-badge glass" id="timerBadge" hidden aria-label="Sleep timer"></button>
+  <button class="icon-btn glass" id="dimBtn" aria-label="Dim this page"><svg><use href="#i-sun"/></svg></button>
 </header>
 
-<div id="banner" class="banner" hidden></div>
+<div id="banner" class="banner glass" hidden></div>
 
-<div id="appCard" class="card stable" hidden>
+<div id="appCard" class="card glass stable" hidden>
   <p>The Android app adds lock-screen controls and your phone's volume buttons, and finds the laptop by itself.</p>
   <div class="pair-btns"><button id="appNo">Not now</button><button id="appYes" class="primary">Open the app</button></div>
 </div>
 
-<div id="stableCard" class="card stable" hidden>
+<div id="stableCard" class="card glass stable" hidden>
   <p>Your laptop has a permanent address that keeps working when the router gives it a new one.</p>
   <div class="pair-btns"><button id="stableNo">Not now</button><button id="stableYes" class="primary">Switch to it</button></div>
 </div>
 
 <!-- Remote -->
 <main id="screen-remote">
-  <section class="card">
+  <section class="now">
     <div id="thumb" class="art"></div>
     <div class="title" id="title">Nothing playing</div>
     <div class="channel" id="channel"></div>
     <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
     <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
     <div class="transport">
-      <button data-cmd="prev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
-      <button data-cmd="seekBy" data-value="-10" aria-label="Back 10 seconds">−10</button>
-      <button data-cmd="toggle" class="big" aria-label="Play or pause"><svg><use class="playUse" href="#i-play"/></svg></button>
-      <button data-cmd="seekBy" data-value="10" aria-label="Forward 10 seconds">+10</button>
-      <button data-cmd="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+      <button class="glass" data-cmd="prev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+      <button class="glass" data-cmd="seekBy" data-value="-10" aria-label="Back 10 seconds">−10</button>
+      <button data-cmd="toggle" class="big glass" aria-label="Play or pause"><svg><use class="playUse" href="#i-play"/></svg></button>
+      <button class="glass" data-cmd="seekBy" data-value="10" aria-label="Forward 10 seconds">+10</button>
+      <button class="glass" data-cmd="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
     </div>
   </section>
 
-  <section class="card">
+  <button class="ad" id="adBtn" data-cmd="skipAd" hidden>Skip ad</button>
+
+  <section class="card glass">
     <div class="vol-head">
-      <div class="seg" id="volSeg"><button data-vol="yt" class="on">YouTube</button><button data-vol="win">Laptop</button></div>
+      <div class="seg slide" id="volSeg"><button data-vol="yt" class="on">YouTube</button><button data-vol="win">Laptop</button></div>
       <output id="volVal">–</output>
     </div>
     <div class="vol">
@@ -220,15 +281,14 @@
     </div>
   </section>
 
-  <section class="card chips">
-    <button class="chip ad" id="adBtn" data-cmd="skipAd" hidden>Skip ad</button>
-    <button class="chip" id="fullBtn" data-cmd="fullscreen">Fullscreen</button>
-    <button class="chip" id="ccBtn" data-cmd="captions">Captions</button>
-    <button class="chip" id="speedBtn">Speed 1×</button>
-    <button class="chip" id="theaterBtn" data-cmd="theater">Theater</button>
+  <section class="tools">
+    <button class="tool" id="fullBtn" data-cmd="fullscreen"><span class="glass"><svg><use href="#i-full"/></svg></span>Fullscreen</button>
+    <button class="tool" id="ccBtn" data-cmd="captions"><span class="glass"><svg><use href="#i-cc"/></svg></span>Captions</button>
+    <button class="tool" id="speedBtn"><span class="glass" id="speedVal">1×</span>Speed</button>
+    <button class="tool" id="theaterBtn" data-cmd="theater"><span class="glass"><svg><use href="#i-theater"/></svg></span>Theater</button>
   </section>
 
-  <section class="card" id="queueCard" hidden>
+  <section class="card glass" id="queueCard" hidden>
     <div class="card-head"><h2 id="queueHead">Queue</h2><button id="queueClear">Clear</button></div>
     <div id="queueList"></div>
   </section>
@@ -236,7 +296,7 @@
 
 <!-- Browse -->
 <main id="screen-browse" hidden>
-  <div class="seg" id="feedSeg">
+  <div class="seg slide glass float" id="feedSeg">
     <button data-feed="home">For you</button>
     <button data-feed="subs">Subs</button>
     <button data-feed="related">Up next</button>
@@ -251,7 +311,7 @@
 
 <!-- Sleep -->
 <main id="screen-sleep" hidden>
-  <section class="card">
+  <section class="card glass">
     <div id="timerActive" hidden>
       <div class="countdown" id="countdown">00:00</div>
       <div class="timer-sub" id="timerSub"></div>
@@ -265,31 +325,32 @@
       </div>
       <button class="wide" id="timerEnd">End of this video</button>
       <div class="label">When it stops</div>
-      <div class="seg" id="actionSeg">
+      <div class="seg slide" id="actionSeg">
         <button data-action="pause">Pause</button><button data-action="monitor">Screen off</button><button data-action="sleep">Sleep laptop</button>
       </div>
-      <label class="check"><input type="checkbox" id="fade"> Fade the volume out in the last minute</label>
+      <label class="check">Fade the volume out in the last minute<input type="checkbox" role="switch" id="fade"></label>
     </div>
   </section>
-  <section class="card">
+  <section class="card glass">
     <div class="card-head"><h2>Laptop, right now</h2></div>
     <div class="laptop"><button id="monitorBtn">Screen off</button><button id="sleepBtn">Sleep laptop</button></div>
   </section>
-  <button class="wide" id="unpairBtn" hidden style="background:transparent;color:var(--muted)">Pair with a different laptop</button>
+  <button class="wide plain" id="unpairBtn" hidden>Pair with a different laptop</button>
 </main>
 
 <div class="dock"><div class="dock-in">
-  <div class="mini" id="mini" hidden>
+  <div class="mini glass float" id="mini" hidden>
+    <div class="mart" id="miniArt"></div>
     <div class="mtitle" id="miniTitle"></div>
     <button data-cmd="toggle" aria-label="Play or pause"><svg><use class="playUse" href="#i-play"/></svg></button>
     <button data-cmd="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
   </div>
-  <nav>
+  <nav class="slide glass float" id="tabs">
     <button data-screen="remote"><svg><use href="#i-remote"/></svg>Remote</button>
     <button data-screen="browse"><svg><use href="#i-list"/></svg>Browse</button>
     <button data-screen="sleep"><svg><use href="#i-moon"/></svg>Sleep</button>
-    <button id="padOpen"><svg><use href="#i-pad"/></svg>Touchpad</button>
   </nav>
+  <button class="fab glass float" id="padOpen" aria-label="Touchpad"><svg><use href="#i-pad"/></svg></button>
 </div></div>
 
 <!-- Touchpad: usable without looking -->
@@ -303,8 +364,8 @@
 </div>
 
 <div class="overlay" id="pairOverlay" hidden>
-  <form class="pair" id="pairForm">
-    <h1 style="font-size:20px;margin:0">Pair with your laptop</h1>
+  <form class="pair sheet glass" id="pairForm">
+    <h1>Pair with your laptop</h1>
     <p style="color:var(--muted);margin:8px 0 0" id="pairHelp">Click the YT Remote icon in your laptop's browser and enter the PIN it shows.</p>
     <div id="hosts" hidden>
       <div id="hostList"></div>
@@ -318,13 +379,13 @@
 </div>
 
 <div class="overlay" id="confirmOverlay" hidden>
-  <div class="confirm">
+  <div class="sheet glass float">
     <div>Pause and put the laptop to sleep? You'll have to wake it by hand.</div>
     <div class="pair-btns"><button id="confirmNo">Cancel</button><button class="primary" id="confirmYes">Sleep laptop</button></div>
   </div>
 </div>
 
-<div class="toast" id="toast" role="status"></div>
+<div class="toast glass float" id="toast" role="status"></div>
 
 <script>
 (() => {
@@ -506,11 +567,127 @@
   }
   $('appNo').addEventListener('click', () => { store.set('appNo', '1'); $('appCard').hidden = true; });
 
+  // ---------- glass ----------
+  // The droplet behind the chosen button. It can also be dragged from button to button.
+  function slideTo(box) {
+    const buttons = [...box.children];
+    box.style.setProperty('--n', buttons.length);
+    box.style.setProperty('--i', Math.max(0, buttons.findIndex((b) => b.classList.contains('on'))));
+  }
+  for (const box of all('.slide')) {
+    let from = null, dragged = false;
+    const at = (e) => {
+      const r = box.getBoundingClientRect(), n = box.children.length;
+      return clamp((e.clientX - r.left - 4) / (r.width - 8) * n - 0.5, 0, n - 1);
+    };
+    box.addEventListener('pointerdown', (e) => { from = e.clientX; dragged = false; });
+    box.addEventListener('pointermove', (e) => {
+      if (from == null || (!dragged && Math.abs(e.clientX - from) < 10)) return;
+      if (!dragged) { dragged = true; box.classList.add('held'); try { box.setPointerCapture(e.pointerId); } catch {} }
+      box.style.setProperty('--i', at(e));
+    });
+    const drop = (e, chosen) => {
+      if (from == null) return;
+      from = null;
+      box.classList.remove('held');
+      if (!dragged) return;
+      const b = box.children[Math.round(at(e))];
+      if (chosen && !b.classList.contains('on')) { buzz(); b.click(); }
+      slideTo(box);
+      setTimeout(() => { dragged = false; }, 0);
+    };
+    box.addEventListener('pointerup', (e) => drop(e, true));
+    box.addEventListener('pointercancel', (e) => drop(e, false));
+    // the browser's own click after a drag isn't a tap
+    box.addEventListener('click', (e) => { if (dragged && e.isTrusted) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+
+  // The artwork, shrunk to a few pixels: stretched over the screen it's already a blur, at no cost
+  let ambientId;
+  function ambient(id) {
+    if (id === ambientId) return;
+    ambientId = id;
+    const [a, b] = $('ambient').children;
+    const next = a.classList.contains('on') ? b : a, old = next === a ? b : a;
+    if (!id) return old.classList.remove('on');
+    const img = new Image();
+    img.onload = () => {
+      if (id !== ambientId) return;
+      const c = next.getContext('2d'), w = next.width, h = next.height;
+      c.filter = 'blur(7px) saturate(1.7) brightness(.72)';
+      c.drawImage(img, img.width * 0.2, 0, img.width * 0.6, img.height, -12, -12, w + 24, h + 24);
+      next.classList.add('on');
+      old.classList.remove('on');
+    };
+    img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+  }
+
+  // Bends what's behind the floating glass near its edges, like a real lens. Only Chromium (so the
+  // Android app too) can do this to a backdrop. Everywhere else .float keeps its plain blur.
+  const canBend = /Chrome\/\d/.test(navigator.userAgent)
+    && !matchMedia('(prefers-reduced-transparency: reduce)').matches;
+  const SVG = 'http://www.w3.org/2000/svg';
+  function bend(el, i) {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h || el.dataset.bent === w + 'x' + h) return;
+    el.dataset.bent = w + 'x' + h;
+    const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
+    const rim = Math.min(20, h / 2);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d'), px = ctx.createImageData(w, h);
+    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
+      // distance to the edge of the rounded shape, and which way is out
+      const qx = Math.abs(x + 0.5 - w / 2) - (w / 2 - r), qy = Math.abs(y + 0.5 - h / 2) - (h / 2 - r);
+      const ox = Math.max(qx, 0), oy = Math.max(qy, 0), len = Math.hypot(ox, oy);
+      const inside = r - len - Math.min(Math.max(qx, qy), 0);
+      const t = clamp(1 - inside / rim, 0, 1), pull = 1 - Math.sqrt(1 - t * t); // a rounded bevel
+      const nx = len ? ox / len : qx > qy ? 1 : 0, ny = len ? oy / len : qx > qy ? 0 : 1;
+      px.data[o] = 127.5 - 127.5 * pull * nx * Math.sign(x + 0.5 - w / 2);
+      px.data[o + 1] = 127.5 - 127.5 * pull * ny * Math.sign(y + 0.5 - h / 2);
+      px.data[o + 2] = 128; px.data[o + 3] = 255;
+    }
+    ctx.putImageData(px, 0, 0);
+    const id = `lens${i}-${w}-${h}`;
+    const f = document.createElementNS(SVG, 'filter');
+    const size = `x="0" y="0" width="${w}" height="${h}"`;
+    f.id = id;
+    for (const [k, v] of Object.entries({ x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
+    f.innerHTML = `<feGaussianBlur stdDeviation="3.5" edgeMode="duplicate" result="soft"/>
+      <feImage href="${c.toDataURL()}" ${size} preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="soft" in2="map" scale="${Math.round(rim * 4)}" xChannelSelector="R" yChannelSelector="G"/>
+      <feColorMatrix type="saturate" values="1.7"/>`;
+    for (const old of [...$('lenses').children]) if (old.id.startsWith(`lens${i}-`)) old.remove();
+    $('lenses').append(f);
+    el.style.backdropFilter = `url(#${id})`;
+  }
+  if (canBend) {
+    const floats = [...all('.float')];
+    const seen = new ResizeObserver((list) => { for (const { target } of list) bend(target, floats.indexOf(target)); });
+    for (const el of floats) seen.observe(el, { box: 'border-box' });
+    // If the phone can't keep up in two long stretches of scrolling, go back to the plain blur
+    let last = 0, n = 0, slow = 0, strikes = 0, req = 0;
+    const frame = (t) => {
+      req = 0;
+      if (last && t - last < 250) { n++; if (t - last > 34) slow++; }
+      last = t;
+      if (n < 120) { if (Date.now() - scrolled < 200) req = requestAnimationFrame(frame); else last = 0; return; }
+      strikes = slow > 60 ? strikes + 1 : 0;
+      if (strikes === 1) { last = n = slow = 0; return; }
+      removeEventListener('scroll', watch);
+      if (strikes) { seen.disconnect(); for (const el of floats) el.style.backdropFilter = ''; }
+    };
+    let scrolled = 0;
+    const watch = () => { scrolled = Date.now(); if (!req) req = requestAnimationFrame(frame); };
+    addEventListener('scroll', watch, { passive: true });
+  }
+
   // ---------- screens ----------
   function show(name) {
     screen = name;
     for (const s of ['remote', 'browse', 'sleep']) $('screen-' + s).hidden = s !== name;
     for (const b of all('nav [data-screen]')) b.classList.toggle('on', b.dataset.screen === name);
+    slideTo($('tabs'));
     window.scrollTo(0, 0);
     renderMini();
     if (name === 'browse') openFeed(feed);
@@ -524,7 +701,7 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
   };
-  const setFill = (el) => el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%');
+  const setFill = (el) => el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min));
   const thumbUrl = (id, size) => `url(https://i.ytimg.com/vi/${id}/${size}.jpg)`;
 
   function render() {
@@ -539,7 +716,7 @@
     $('title').textContent = s ? (s.title || 'Loading…') : 'Nothing playing';
     $('channel').textContent = s ? (s.ad ? 'Ad playing' : s.channel || '') : '';
     const art = s && s.videoId ? thumbUrl(s.videoId, 'hqdefault') : '';
-    if ($('thumb').dataset.src !== art) { $('thumb').dataset.src = art; $('thumb').style.backgroundImage = art; }
+    if ($('thumb').dataset.src !== art) { $('thumb').dataset.src = art; $('thumb').style.backgroundImage = art; $('miniArt').style.backgroundImage = art && thumbUrl(s.videoId, 'mqdefault'); ambient(s && s.videoId); }
 
     const playing = s && (s.state === 'playing' || s.state === 'buffering');
     for (const u of all('.playUse')) u.setAttribute('href', playing ? '#i-pause' : '#i-play');
@@ -552,7 +729,7 @@
       $('cur').textContent = fmt(s ? s.currentTime : 0);
       $('dur').textContent = s && s.isLive ? 'Live' : fmt(s ? s.duration : 0);
     }
-    $('speedBtn').textContent = 'Speed ' + (s ? s.rate : 1) + '×';
+    $('speedVal').textContent = (s ? s.rate : 1) + '×';
     $('speedBtn').classList.toggle('on', !!(s && s.rate !== 1));
     $('ccBtn').classList.toggle('on', !!(s && s.captions));
     $('theaterBtn').classList.toggle('on', !!(s && s.theater));
@@ -574,6 +751,7 @@
   const curVol = () => (volTarget === 'win' ? winVol : watching());
   function renderVolume() {
     for (const b of all('#volSeg button')) b.classList.toggle('on', b.dataset.vol === volTarget);
+    slideTo($('volSeg'));
     const v = curVol();
     $('muteUse').setAttribute('href', v && v.muted ? '#i-muted' : '#i-vol');
     $('muteBtn').classList.toggle('on', !!(v && v.muted));
@@ -691,6 +869,7 @@
     feed = kind;
     store.set('feed', kind);
     for (const b of all('#feedSeg button')) b.classList.toggle('on', b.dataset.feed === kind);
+    slideTo($('feedSeg'));
     $('searchForm').hidden = kind !== 'search';
     const c = cache[kind];
     if (kind === 'search') { showResults(kind, c || { list: [], note: 'Search, or paste a YouTube link' }); return; }
@@ -743,6 +922,7 @@
     $('timerSetup').hidden = !!timer;
     $('timerBadge').hidden = !timer;
     for (const b of all('#actionSeg button')) b.classList.toggle('on', b.dataset.action === action);
+    slideTo($('actionSeg'));
     tickTimer();
   }
   function tickTimer() {
@@ -851,6 +1031,11 @@
     $('unpairBtn').hidden = false;
     $('unpairBtn').addEventListener('click', () => { host = null; app.unpair(); });
     window.onApp = onMessage;
+    // the app draws behind the status and navigation bars, and says how tall they are
+    window.onInsets = (top, bottom) => {
+      document.documentElement.style.setProperty('--safe-t', top + 'px');
+      document.documentElement.style.setProperty('--safe-b', bottom + 'px');
+    };
     // the phone's back button: true if there was something to go back from
     window.onBack = () => {
       if (!$('confirmOverlay').hidden) $('confirmOverlay').hidden = true;

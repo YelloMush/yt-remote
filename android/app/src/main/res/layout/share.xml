@@ -1,7 +1,8 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_sheet"
+    android:background="@drawable/bg_sheet_solid"
+    android:id="@+id/sheet"
     android:orientation="vertical"
     android:padding="20dp">
 
@@ -11,13 +12,13 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:textColor="#ECECEC"
-        android:textSize="18sp"
+        android:textSize="20sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/play"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="58dp"
         android:layout_marginTop="20dp"
         android:background="@drawable/bg_primary"
         android:gravity="center"
@@ -29,7 +30,7 @@
     <TextView
         android:id="@+id/queue"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="58dp"
         android:layout_marginTop="10dp"
         android:background="@drawable/bg_plain"
         android:gravity="center"

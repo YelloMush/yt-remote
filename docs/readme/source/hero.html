@@ -1,0 +1,148 @@
+<!doctype html>
+<!-- The README's hero image. Open with #dark for the dark version, or #social for the link preview (2160 x 1080); it's 1800 x 1044 with a transparent background. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=block">
+<style>
+  :root { --left: #fff; --right: #f0ebe6; --ink: #2b2930; --soft: #6d6974; --line: #2b2930; --edge: #e4ddd6; --zzz: #7a4fe0; }
+  .dark { --left: #1b1922; --right: #292533; --ink: #f6f2ec; --soft: #aaa4b5; --line: #f6f2ec; --edge: #37323f; --zzz: #b49bff; }
+  html, body { margin: 0; background: transparent; }
+  svg { display: block; font-family: Outfit, sans-serif; }
+</style>
+<svg width="1800" height="1044" viewBox="0 36 1800 1044" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <clipPath id="card"><rect y="40" width="1800" height="960" rx="36"/></clipPath>
+    <clipPath id="screen"><rect x="13" y="13" width="324" height="720" rx="34"/></clipPath>
+    <linearGradient id="fade" x1="0" y1="560" x2="0" y2="715" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="thumbFade" maskUnits="userSpaceOnUse" x="250" y="200" width="400" height="600"><rect x="250" y="200" width="400" height="600" fill="url(#fade)"/></mask>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="2" result="n"/><feColorMatrix in="n" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -3 1.25" result="w"/><feComposite in="w" in2="SourceAlpha" operator="in" result="g"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge></filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="soft2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e5a57c"/><stop offset="1" stop-color="#bd7450"/></linearGradient>
+    <linearGradient id="finger" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eab18a"/><stop offset="1" stop-color="#c67f59"/></linearGradient>
+    <linearGradient id="thumb" x1="0" y1="0" x2="1" y2=".4"><stop stop-color="#efb892"/><stop offset="1" stop-color="#cb855f"/></linearGradient>
+    <linearGradient id="coil" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7a4fe0"/><stop offset=".55" stop-color="#9b8fd0"/><stop offset="1" stop-color="#a9d957"/></linearGradient>
+    <linearGradient id="zig" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0503a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient>
+    <pattern id="pyjama" width="92" height="92" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">
+      <rect width="92" height="92" fill="#4a3b9c"/>
+      <path d="M30 14a16 16 0 1 0 16 22a13 13 0 0 1-16-22z" fill="#ffd25e"/>
+      <path d="M72 58l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/><circle cx="16" cy="74" r="3.5" fill="#b9e26a"/><circle cx="74" cy="20" r="3" fill="#ff8a5c"/>
+    </pattern>
+    <!-- the painted word -->
+    <mask id="word" maskUnits="userSpaceOnUse" x="0" y="0" width="560" height="260"><g stroke="#fff" stroke-width="31" filter="url(#rough)">
+      <path d="M44 62 L56 196"/><path d="M42 64 C112 34 136 108 60 122 C160 108 150 206 58 194"/>
+      <path d="M252 44 L186 54 L198 178 L268 166 M194 114 L250 106"/>
+      <path d="M312 58 L318 196"/><path d="M308 60 C424 44 432 190 320 194"/>
+      <path d="M486 34 L462 138"/><path d="M452 186 L453 188" stroke-width="37"/></g></mask>
+    <clipPath id="playShape"><path d="M58 22 C28 6 0 24 0 56 L0 186 C0 220 30 236 60 220 L176 154 C204 138 204 104 176 88 Z"/></clipPath>
+    <clipPath id="moonShape"><path d="M122 4 C52 2 0 56 0 122 C0 192 56 244 126 244 C176 244 216 216 236 174 C240 164 232 156 222 160 C150 184 92 130 112 62 C118 42 130 28 142 18 C150 10 136 4 122 4 Z"/></clipPath>
+  </defs>
+
+  <!-- card -->
+  <g clip-path="url(#card)">
+    <rect y="40" width="940" height="960" style="fill:var(--left)"/>
+    <rect x="940" y="40" width="860" height="960" style="fill:var(--right)"/>
+    <rect x="1" y="41" width="1798" height="958" rx="35" style="stroke:var(--edge)" stroke-width="2"/>
+  </g>
+
+  <!-- brand -->
+  <g transform="translate(110 118)">
+    <path d="M28 0 A27 27 0 1 0 57 30 A22 22 0 1 1 28 0 Z" fill="#e8453c"/><path d="M36 8v18a2 2 0 0 0 3 1.7l14-9a2 2 0 0 0 0-3.4l-14-9a2 2 0 0 0-3 1.7z" style="fill:var(--ink)"/>
+    <text x="78" y="39" font-size="32" font-weight="600" style="fill:var(--ink)">YT Remote</text>
+  </g>
+
+  <!-- headline -->
+  <text x="104" y="476" font-size="122" font-weight="600" letter-spacing="-4" style="fill:var(--ink)">Stay in</text>
+  <g transform="translate(478 316) rotate(-3) scale(.84)">
+    <g mask="url(#word)">
+      <rect width="560" height="260" fill="#ff8a1f"/>
+      <g stroke-width="17" filter="url(#rough)"><path d="M-10 90 C120 20 220 170 560 40" stroke="#ffc53d"/><path d="M-10 190 C140 110 300 240 560 130" stroke="#f0503a"/><path d="M60 -10 C90 90 40 170 120 270" stroke="#f0503a"/><path d="M230 -10 C190 90 270 170 210 270" stroke="#ffc53d"/><path d="M380 -10 C420 100 340 170 400 270" stroke="#ff5f3a"/><path d="M500 -10 C440 70 500 140 440 250" stroke="#f0503a"/></g>
+      <rect width="560" height="260" fill="#ff8a1f" opacity=".01" filter="url(#grain)"/>
+    </g>
+  </g>
+  <text x="104" y="602" font-size="122" font-weight="600" letter-spacing="-4" style="fill:var(--ink)">Run YouTube.</text>
+  <g font-size="31" style="fill:var(--soft)"><text x="110" y="682">Your phone is the remote for the laptop across</text><text x="110" y="724">the room. It even puts it to sleep after you.</text></g>
+
+  <!-- doodles, left -->
+  <g>
+    <g style="stroke:var(--line)" stroke-width="3"><path d="M352 850 C300 816 120 822 104 866 C92 906 250 922 340 896 C392 880 380 846 318 836"/><path d="M330 912 L346 895 L324 884"/></g>
+    <g stroke="#f0503a" stroke-width="4.5"><path d="M470 838 C560 822 660 830 664 856 C668 886 570 888 474 880"/><path d="M494 862 L472 880 L496 898"/></g>
+  </g>
+  <text x="138" y="880" font-size="28" font-weight="600" style="fill:var(--ink)">free and open</text>
+
+  <!-- doodles, right -->
+  <g><path d="M1010 742 L1062 726 L1070 784 L1122 768 L1130 826 L1182 810 L1190 868 L1242 852 L1250 906" stroke="url(#zig)" stroke-width="10"/></g>
+  <circle cx="1250" cy="96" r="12" fill="#b2df5f"/><circle cx="1366" cy="86" r="8" fill="#ff8a5c"/><circle cx="1022" cy="300" r="12" fill="#6d4be0"/><circle cx="1690" cy="402" r="9" fill="#f0503a"/><circle cx="1040" cy="560" r="8" fill="#b2df5f"/>
+  <path d="M1706 486l7 17 17 7-17 7-7 17-7-17-17-7 17-7z" fill="#ffb52e"/><path d="M1012 440l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#7a4fe0"/>
+
+  <!-- hand, phone -->
+  <g transform="translate(1178 134) rotate(-4 160 340) scale(.93)">
+    <!-- palm and wrist -->
+    <path d="M40 560 C20 700 96 800 190 850 C222 868 232 900 236 960 L560 960 C540 880 556 800 566 720 C580 600 540 500 470 430 C430 392 380 380 330 380 L40 420 Z" fill="url(#skin)"/>
+    <path d="M352 744 C420 730 470 690 492 620" stroke="#a9623f" stroke-width="5" opacity=".45"/>
+    <path d="M330 800 C400 800 470 770 510 716" stroke="#a9623f" stroke-width="4" opacity=".3"/>
+    <rect x="8" y="26" width="346" height="744" rx="56" fill="#5a2c18" opacity=".5" filter="url(#soft)"/>
+    <!-- phone -->
+    <rect x="-3" y="-3" width="356" height="752" rx="50" fill="#6a6673"/><rect width="350" height="746" rx="47" fill="#131217"/>
+    <image href="../screens/remote.png" x="13" y="13" width="324" height="720" clip-path="url(#screen)" preserveAspectRatio="xMidYMid slice"/>
+    <rect x="128" y="24" width="94" height="24" rx="12" fill="#000"/>
+    <rect x="351" y="180" width="5" height="70" rx="2.5" fill="#4b4853"/>
+    <!-- fingers, coming round from behind -->
+    <g>
+      <g fill="#3a1b10" opacity=".45" filter="url(#soft2)"><rect x="-44" y="352" width="88" height="70" rx="35"/><rect x="-50" y="436" width="96" height="72" rx="36"/><rect x="-46" y="522" width="90" height="70" rx="35"/><rect x="-36" y="604" width="74" height="60" rx="30"/></g>
+      <g fill="url(#finger)">
+        <path d="M-6 338 C-50 336 -66 360 -64 384 C-62 410 -34 420 -4 416 C24 412 36 398 34 376 C32 352 18 340 -6 338Z"/>
+        <path d="M-6 424 C-56 420 -74 446 -72 472 C-70 500 -38 508 -4 504 C28 500 40 486 38 462 C36 438 20 426 -6 424Z"/>
+        <path d="M-6 512 C-52 508 -70 532 -68 556 C-66 584 -36 592 -4 588 C26 584 36 570 34 548 C32 526 18 514 -6 512Z"/>
+        <path d="M-4 596 C-40 594 -56 612 -54 632 C-52 656 -28 664 0 660 C22 656 30 644 28 626 C26 606 14 598 -4 596Z"/>
+      </g>
+      <g fill="#fbdcc6" opacity=".9"><path d="M8 352 C24 354 30 364 29 378 C28 394 18 402 6 402 C-4 392 -4 362 8 352Z"/><path d="M10 438 C28 440 34 452 33 466 C32 482 20 490 8 490 C-4 478 -2 450 10 438Z"/><path d="M8 526 C24 528 30 538 29 552 C28 566 18 574 6 574 C-4 564 -4 536 8 526Z"/><path d="M8 608 C20 610 24 618 23 628 C22 640 14 646 4 646 C-4 638 -4 616 8 608Z"/></g>
+      <g stroke="#a9623f" stroke-width="3" opacity=".4"><path d="M-40 356 C-46 372 -44 388 -38 400"/><path d="M-46 444 C-52 460 -50 476 -44 488"/><path d="M-43 530 C-48 546 -46 560 -40 572"/></g>
+    </g>
+    <!-- thumb -->
+    <path d="M330 300 C352 330 372 372 380 430 C386 470 384 500 384 530 L410 530 L400 420 Z" fill="#3a1b10" opacity=".4" filter="url(#soft2)"/>
+    <path d="M566 720 C576 610 540 500 470 430 C432 392 404 352 378 306 C358 272 322 262 304 282 C288 302 298 330 314 358 C340 404 352 450 354 520 C356 600 372 680 430 730 Z" fill="url(#thumb)" mask="url(#thumbFade)"/>
+    <path d="M312 288 C326 276 346 286 358 306 C366 320 366 334 354 340 C340 346 326 334 316 318 C308 304 306 294 312 288Z" fill="#fde3d0"/>
+    <path d="M378 398 C392 392 402 384 408 374 M390 418 C404 412 414 404 420 394" stroke="#a9623f" stroke-width="3.5" opacity=".45"/>
+    <!-- pyjama sleeve -->
+    <path d="M206 912 C300 872 480 860 596 884 L760 1240 L220 1240 Z" fill="url(#pyjama)"/>
+    <path d="M196 906 C300 858 490 846 606 874 C620 878 626 890 626 904 L632 940 C634 956 622 964 606 960 C490 936 320 948 222 986 C208 992 198 986 195 972 L186 930 C184 918 186 910 196 906Z" fill="#ff8a5c"/>
+    <g stroke="#d9603a" stroke-width="4" opacity=".6"><path d="M236 900 l10 66 M286 884 l9 66 M338 872 l8 66 M392 865 l7 64 M446 861 l7 64 M500 861 l8 64 M552 866 l9 64 M598 876 l9 60"/></g>
+  </g>
+
+  <g transform="translate(70 30)">
+  <path d="M1690 600 C1610 566 1560 640 1650 642 C1740 640 1720 590 1640 606 C1550 630 1560 690 1650 686 C1740 680 1716 634 1634 650 C1546 676 1556 734 1646 730 C1736 724 1710 678 1628 694 C1542 720 1552 778 1642 774 C1730 768 1704 722 1624 738 C1540 764 1550 820 1638 816 C1720 810 1696 768 1620 782" stroke="url(#coil)" stroke-width="6"/>
+  </g>
+
+  <!-- the play button -->
+  <g transform="translate(1040 150) rotate(-13) scale(.92)" filter="url(#grain)">
+    <path d="M58 22 C28 6 0 24 0 56 L0 186 C0 220 30 236 60 220 L176 154 C204 138 204 104 176 88 Z" transform="translate(-15 13)" fill="#d9480f"/>
+    <path d="M58 22 C28 6 0 24 0 56 L0 186 C0 220 30 236 60 220 L176 154 C204 138 204 104 176 88 Z" fill="#ffab1f"/>
+    <g clip-path="url(#playShape)" stroke="#ff6a2b" stroke-width="11"><path d="M-10 60 C60 70 40 0 90 -10"/><path d="M-10 86 C90 96 66 10 118 0"/><path d="M60 250 C70 190 140 190 210 120"/></g>
+    <g stroke="#2b1a10" stroke-width="7"><path d="M40 112 q11 13 22 0"/><path d="M92 112 q11 13 22 0"/><path d="M60 138 q17 20 34 0"/></g>
+    <g fill="#ff7a4a" opacity=".75"><ellipse cx="34" cy="138" rx="12" ry="7"/><ellipse cx="122" cy="138" rx="12" ry="7"/></g>
+  </g>
+
+  <!-- the moon -->
+  <g transform="translate(1458 110) rotate(10) scale(.96)">
+    <g filter="url(#grain)">
+      <path d="M122 4 C52 2 0 56 0 122 C0 192 56 244 126 244 C176 244 216 216 236 174 C240 164 232 156 222 160 C150 184 92 130 112 62 C118 42 130 28 142 18 C150 10 136 4 122 4 Z" transform="translate(15 13)" fill="#4527a0"/>
+      <path d="M122 4 C52 2 0 56 0 122 C0 192 56 244 126 244 C176 244 216 216 236 174 C240 164 232 156 222 160 C150 184 92 130 112 62 C118 42 130 28 142 18 C150 10 136 4 122 4 Z" fill="#7d55e8"/>
+      <g clip-path="url(#moonShape)" stroke="#b2df5f" stroke-width="13"><path d="M70 260 C100 190 170 210 250 150"/><path d="M36 256 C80 160 170 190 250 126" stroke-width="7"/><path d="M-10 70 C30 60 60 30 70 -10"/></g>
+      <g stroke="#1d1140" stroke-width="7"><path d="M26 122 q11 12 22 0"/><path d="M72 132 q11 12 22 0"/><path d="M44 154 q12 13 24 2"/></g>
+      <g fill="#ff8fb0" opacity=".7"><ellipse cx="24" cy="148" rx="10" ry="6"/><ellipse cx="88" cy="162" rx="10" ry="6"/></g>
+    </g>
+    <!-- nightcap -->
+    <path d="M22 44 C40 -30 120 -60 190 -26 C214 -14 222 8 214 26 C190 0 150 0 128 14 C100 4 52 16 22 44Z" fill="#ff6a4a"/><path d="M60 -8 C84 -34 116 -42 150 -38" stroke="#ffc53d" stroke-width="11"/>
+    <path d="M14 52 C48 14 98 0 138 12" stroke="#fff" stroke-width="21"/><circle cx="214" cy="34" r="17" fill="#fff"/>
+  </g>
+  <g font-weight="700" style="fill:var(--zzz)"><text x="1706" y="236" font-size="58" transform="rotate(10 1706 236)">z</text><text x="1742" y="180" font-size="42" transform="rotate(16 1742 180)">z</text><text x="1766" y="138" font-size="28" transform="rotate(20 1766 138)">z</text></g>
+</svg>
+<script>
+  if (location.hash === '#dark') document.documentElement.className = 'dark';
+  if (location.hash === '#social') {
+    const svg = document.querySelector('svg');
+    svg.setAttribute('viewBox', '-180 0 2160 1080'); svg.setAttribute('width', 2160); svg.setAttribute('height', 1080);
+    document.body.style.background = '#3b3942';
+  }
+</script>

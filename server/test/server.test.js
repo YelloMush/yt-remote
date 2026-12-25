@@ -126,19 +126,31 @@ test('the app can find the laptop, and recognise it again', async () => {
 test('a phone with its screen off only hears about real changes', async () => {
   const { ext, phone, close } = await pairUp();
   ext.status({ videoId: A, currentTime: 10 });
+  await phone.until((m) => m.status?.currentTime === 10);
+  phone.log.length = 0;
   phone.say({ type: 'quiet', on: true });
-  await settle();
+  phone.say({ type: 'hello' }); // its answer means "quiet" has arrived too
+  await phone.until((m) => m.type === 'queue');
   phone.log.length = 0;
   ext.status({ videoId: A, currentTime: 10.1 });
-  await settle();
-  assert.equal(phone.log.length, 0, 'just playing along');
   ext.status({ videoId: A, currentTime: 60 });
   await phone.until((m) => m.status?.currentTime === 60);
+  assert.deepEqual(phone.log.filter((m) => m.type === 'status').map((m) => m.status.currentTime), [60], 'just playing along is not news');
   ext.status({ videoId: A, currentTime: 60, state: 'paused' });
   await phone.until((m) => m.status?.state === 'paused');
   phone.log.length = 0;
   phone.say({ type: 'hello' });
   await phone.until((m) => m.type === 'status');
+  await phone.until((m) => m.type === 'queue');
+  await close();
+});
+
+test('nonsense from a phone or the browser is ignored', async () => {
+  const { ext, phone, close } = await pairUp();
+  for (const junk of ['null', '5', '"hi"', '[]', '{', '{}', '{"type":"queueAdd"}', '{"type":"cmd"}']) { phone.send(junk); ext.send(junk); }
+  await settle();
+  phone.log.length = 0;
+  phone.say({ type: 'hello' });
   await phone.until((m) => m.type === 'queue');
   await close();
 });
