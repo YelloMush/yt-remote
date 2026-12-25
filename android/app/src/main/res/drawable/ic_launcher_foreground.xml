@@ -1,0 +1,5 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- a crescent moon holding a play button -->
+    <path android:fillColor="#E8453C" android:pathData="M51,28 A26,26 0 1 0 80,57 A21,21 0 1 1 51,28 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M59,35.5 v18 a1.8,1.8 0 0 0 2.75,1.53 l14.2,-9 a1.8,1.8 0 0 0 0,-3.06 l-14.2,-9 a1.8,1.8 0 0 0 -2.75,1.53 z" />
+</vector>

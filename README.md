@@ -1,86 +1,194 @@
-# yt-remote
+<div align="center">
 
-Control YouTube on your laptop from your phone while you're in bed: playback, fullscreen, YouTube and Windows volume,
-your own feed, a queue, and a sleep timer that can turn the screen off or put the laptop to sleep.
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/hero-light.png">
+  <img src="docs/readme/hero-light.png" alt="YT Remote: control YouTube on your laptop from bed" width="100%">
+</picture>
+</p>
+
+<a href="https://github.com/YelloMush/yt-remote/releases/latest"><img src="https://img.shields.io/github/v/release/YelloMush/yt-remote?label=release&style=flat-square&labelColor=17151F&color=FFC4BA" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/Android-8.0%2B-BFE6D6?style=flat-square&labelColor=17151F&logo=android&logoColor=white" alt="Android 8.0+">
+<img src="https://img.shields.io/badge/laptop-Windows-BCD2F5?style=flat-square&labelColor=17151F" alt="Laptop: Windows">
+<img src="https://img.shields.io/badge/ads-none-F5BCD9?style=flat-square&labelColor=17151F" alt="No ads">
+<a href="https://github.com/YelloMush/yt-remote/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/YelloMush/yt-remote/ci.yml?branch=main&label=tests&style=flat-square&labelColor=17151F&color=BFE6D6" alt="Tests"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-C9C2FA?style=flat-square&labelColor=17151F" alt="MIT license"></a>
+<img src="https://img.shields.io/badge/made%20with-Kotlin%20%2B%20Node-FAD2B1?style=flat-square&labelColor=17151F&logo=kotlin&logoColor=white" alt="Kotlin and Node.js">
+
+<br><br>
+
+<a href="https://github.com/YelloMush/yt-remote/releases/latest"><img src="https://img.shields.io/badge/Download%20the%20APK-17151F?style=for-the-badge&logo=android&logoColor=white" alt="Download the Android APK" height="40"></a>
+
+[See it in action](#see-it-in-action) · [Features](#features) · [Screenshots](#screenshots) · [Get the app](#get-the-app) · [How it's built](#how-its-built) · [Roadmap](#roadmap)
+
+</div>
+
+## Why this app
+
+You're in bed, the laptop is playing YouTube across the room, and the next video is terrible. Getting
+up is not an option.
+
+YT Remote turns your phone into the remote. Pause, skip, change the volume or pick something else,
+and set a timer so the laptop goes to sleep when you do. It drives the YouTube that's already open in
+your own browser, so your subscriptions and recommendations are right there.
+
+No ads, no account, no tracking. Your phone talks straight to your laptop over your own Wi-Fi.
+
+## See it in action
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/readme/demo-pick.gif" alt="Picking a video from the For you list; it starts playing on the laptop" width="250"></td>
+<td align="center" width="33%"><img src="docs/readme/demo-lock.gif" alt="Pausing, playing and skipping from the phone's lock screen" width="250"></td>
+<td align="center" width="33%"><img src="docs/readme/demo-sleep.gif" alt="Setting a 45 minute sleep timer that puts the laptop to sleep" width="250"></td>
+</tr>
+<tr>
+<td align="center"><b>Pick something else</b><br>Your own feed, on your phone. Tap, and it plays on the laptop.</td>
+<td align="center"><b>From the lock screen</b><br>Pause, skip or set the timer without unlocking.</td>
+<td align="center"><b>Fall asleep</b><br>The laptop pauses, and can go to sleep too.</td>
+</tr>
+</table>
+
+## Features
+
+**Remote**
+
+- Play, pause, skip, jump 10 seconds, or drag to any point in the video.
+- Your phone's volume buttons change YouTube's volume, or the whole laptop's. You choose.
+- Fullscreen, captions, playback speed and Skip ad, all from the pillow.
+
+**Without opening the app**
+
+- Full controls on the lock screen and in your notifications, with a one-tap 30 minute sleep timer.
+- In the YouTube app, tap **Share → Play on laptop** to play a video there or add it to the queue.
+
+**Pick what's next**
+
+- **For you** and **Subs** are your own YouTube lists, and **Up next** follows what's playing.
+- Search, or paste a link.
+- Line up a queue. It plays in order and takes over from autoplay.
+
+**Sleep**
+
+- Stop after 15 minutes to 2 hours, or at the end of this video.
+- Then just pause, turn the laptop's screen off, or put the whole laptop to sleep.
+- The volume fades out over the last minute, and is back to normal in the morning.
+
+**In the dark**
+
+- The touchpad is a black screen you can use without looking: tap to pause, swipe up or down for
+  volume, sideways to skip.
+- Everything is dark, and a dim button makes it darker still.
+
+**It just connects**
+
+- The app finds your laptop on the Wi-Fi by itself. Type the 6-digit PIN once and you're paired.
+- If your router gives the laptop a new address, the app finds it again.
+
+## Screenshots
+
+<table>
+<tr>
+<td><img src="docs/readme/screens/remote.png" alt="Remote: what's playing, playback buttons and volume" width="200"></td>
+<td><img src="docs/readme/screens/browse.png" alt="Browse: your own For you list" width="200"></td>
+<td><img src="docs/readme/screens/sleep.png" alt="Sleep: a running timer that will put the laptop to sleep" width="200"></td>
+<td><img src="docs/readme/screens/touchpad.png" alt="Touchpad: a black screen with faint hints" width="200"></td>
+</tr>
+<tr>
+<td align="center">Remote</td>
+<td align="center">Browse</td>
+<td align="center">Sleep</td>
+<td align="center">Touchpad</td>
+</tr>
+<tr>
+<td><img src="docs/readme/screens/lock.png" alt="Controls on the phone's lock screen" width="200"></td>
+<td><img src="docs/readme/screens/share.png" alt="Sharing a video: play now or add to queue" width="200"></td>
+<td><img src="docs/readme/screens/pair.png" alt="Pairing: the laptop was found, enter its PIN" width="200"></td>
+<td></td>
+</tr>
+<tr>
+<td align="center">Lock screen</td>
+<td align="center">Share from YouTube</td>
+<td align="center">Pairing</td>
+<td></td>
+</tr>
+</table>
+
+## Get the app
+
+There are two halves: the laptop, which plays, and the phone, which controls it. Setup takes about
+five minutes, once.
+
+**1. The laptop** (Windows, with [Node.js](https://nodejs.org))
+
+- [Download this project](https://github.com/YelloMush/yt-remote/archive/refs/heads/main.zip), unzip it
+  somewhere permanent and double-click **`start.cmd`**. If Windows Firewall asks about Node.js, allow it.
+- In Chrome, Edge, Brave or Opera, open `chrome://extensions`, turn on **Developer mode**, click
+  **Load unpacked** and pick the **`extension`** folder.
+
+**2. The phone**
+
+| | How |
+|---|---|
+| **Android 8.0 or newer** | Download the APK from the [latest release](https://github.com/YelloMush/yt-remote/releases/latest), open it on your phone and allow "install unknown apps" when Android asks. |
+| **iPhone, or no install** | Click the **YT Remote** icon in the laptop's browser and scan the QR code. The remote opens as a web page you can add to your home screen. The lock-screen controls, volume buttons and sharing need the Android app. |
+| **Build it yourself** | Open the [`android`](android/) folder in Android Studio and press Run. |
+
+**3. Pair them.** On the same Wi-Fi, open the app, tap your laptop and type the PIN shown under the
+**YT Remote** icon in the laptop's browser.
+
+Starting it with Windows, updating and fixing problems are covered in the [setup guide](docs/SETUP.md).
+
+### What it asks for
+
+| Permission | Why |
+|---|---|
+| Internet and network state | To reach your laptop over Wi-Fi, and to load video thumbnails from YouTube. |
+| Run in the background | To keep the lock-screen controls connected while something is playing. |
+| Vibration | A small tap you can feel when you press a button. |
+
+That's the whole list. No location, no contacts, no microphone.
+
+## How it's built
 
 ```
-phone browser  ──Wi-Fi──>  server (Node, on laptop)  ──localhost──>  Chrome extension  ──>  YouTube tab
+phone app ──Wi-Fi──> server (Node, on the laptop) ──> browser extension ──> YouTube tab
 ```
 
-| Folder       | What it is |
-|--------------|------------|
-| `server/`    | Serves the phone page, relays commands, runs the queue, sleep timer and Windows actions |
-| `extension/` | Chrome extension that drives the YouTube tab through YouTube's own player API |
-| `remote/`    | The phone remote (a single HTML page you can add to your home screen) |
+| Folder | What it is |
+|---|---|
+| [`android/`](android/) | The app, in Kotlin. It owns the connection, the lock-screen controls, the volume buttons and sharing. |
+| [`remote/`](remote/) | The remote's screens: one HTML page, used by both the app and the browser version. |
+| [`server/`](server/) | Runs on the laptop: passes commands on, and looks after the queue, the sleep timer and Windows. |
+| [`extension/`](extension/) | Drives the YouTube tab through YouTube's own player. |
 
-## Setup (one time)
+No YouTube API key and no cloud server. Only paired phones can send commands, and only the extension
+on the laptop itself can answer them. The app is about 200 KB.
 
-1. **Start the server:** double-click `start.cmd`, or run:
-   ```bash
-   cd server && npm install && npm start
-   ```
-   The first time, **Windows Firewall** asks about Node.js. Allow it on **Private networks**, otherwise your
-   phone can't reach the laptop.
-2. **Load the extension in Chrome** (Edge, Brave and Opera / Opera GX work the same way):
-   - Open `chrome://extensions` (in Opera: `opera://extensions`) and turn on **Developer mode**.
-   - Opera GX: if you use **GX Control** RAM/CPU limiters or tab snoozing, they can freeze the YouTube tab.
-     Leave them off, or exclude YouTube.
-   - Click **Load unpacked** and pick the `yt-remote/extension` folder.
-   - The extension icon shows an `off` badge while the server isn't running. The badge disappears once it connects.
-3. **Pair your phone:** make sure the phone is on the same Wi-Fi, click the **YT Remote** icon in the laptop's browser,
-   and scan the QR code. (`show-qr.cmd` shows the same code in a window.) The PIN is in the link, so you only do this once.
-   If the phone offers to **switch to the permanent address**, accept: it looks like `http://your-laptop.local:8787` and
-   keeps working when the router gives the laptop a new IP address.
-4. **Optional: add the page to your home screen** so it opens like an app.
-   On Android Chrome, use ⋮ → *Add to Home screen*. On iPhone Safari, use Share → *Add to Home Screen*.
+`npm test` in `server/` runs the server against a pretend phone and browser.
 
-## Using it
+## Roadmap
 
-- **Remote:** playback, volume, fullscreen, captions, speed, and the queue. The volume switch picks between YouTube's own
-  volume and the laptop's Windows volume.
-- **Browse:** *For you* and *Subs* are your own YouTube lists, read through the signed-in browser. *Up next* follows the
-  current video. Tap a video to play it, **+** to queue it, or tap the open tab again to refresh. Search takes links too.
-- **Sleep:** the sleep timer, plus screen off / sleep right now.
-- **Touchpad:** a black screen you can use without looking. Tap to play or pause, swipe up or down for volume, sideways to skip.
+| Version | When | What's in it |
+|---|---|---|
+| v1.0 | Nov 2026 | The remote, search and the sleep timer, as a web page |
+| v1.1 | Dec 2026 | Fullscreen, the queue, your own feeds, laptop volume and the touchpad |
+| v1.2 | Dec 2026 | The Android app: lock-screen controls, volume buttons, sharing and finding the laptop by itself |
+| next | maybe | More ideas are in [IDEAS.md](IDEAS.md) |
 
-Fullscreen makes the browser window fullscreen and stretches the player over the page, because browsers only allow normal
-video fullscreen after a click on the laptop itself. Leave it from the phone, or with Esc or F11 on the laptop.
+What changed in each version is in the [changelog](CHANGELOG.md).
 
-## Auto-start with Windows (optional)
+## Feedback
 
-Press `Win + R`, type `shell:startup`, and put a shortcut to `start-hidden.vbs` in that folder.
-The server will then run in the background at every login, with no window.
-
-## Sleep timer
-
-- Presets from 15 min to 2 h, or **End of video** (stops before autoplay starts the next one).
-- **Afterwards:** *Just pause*, *+ Screen off* (turns off the monitor, while the laptop and audio stay on),
-  or *+ Sleep PC*.
-- **Fade:** lowers the volume gradually over the last minute, then puts it back after pausing,
-  so it isn't silent tomorrow.
-- **+15 min** extends a running timer.
-
-## Notes / troubleshooting
-
-- **Phone says "laptop not connected":** Chrome isn't open, the extension is disabled, or the server was restarted
-  and the extension hasn't reconnected yet (it retries every few seconds).
-- **Phone can't open the page:** check the firewall prompt from step 1, and that both devices are on the same
-  network. Some guest or "AP isolation" Wi-Fi networks block device-to-device traffic.
-- **After updating this project:** restart the server, and press the reload arrow on YT Remote in `chrome://extensions`
-  (`opera://extensions` in Opera).
-- **New PIN:** delete `server/config.json` and restart the server.
-- **Sleep PC hibernates instead of sleeping:** this happens on machines where hibernation replaces sleep. Run
-  `powercfg /h off` in an admin terminal if you want plain sleep.
-- **Too quiet at 100%:** YouTube's volume is capped by the Windows volume. Switch the slider to **Laptop** and raise that.
-- **For you or Subs is empty:** sign in to YouTube in the laptop's browser.
-- **Search and the lists** are read from YouTube's normal pages (no API key). If YouTube changes its page format, these may
-  break, but the playback controls keep working.
-- The port is `8787`. If you change it (`PORT=xxxx`), also change `SERVER_URL` in `extension/background.js`.
-
-## Tests
-
-`npm test` in `server/` runs the server against a fake extension and phone.
+Found a bug, or have an idea? [Open an issue](https://github.com/YelloMush/yt-remote/issues/new). Your
+phone model, your browser and a screenshot help a lot. If you like the project, a ⭐ helps others find it.
 
 ## License
 
-[MIT](LICENSE)
+YT Remote is free software under the [MIT license](LICENSE): use it, change it and share it.
+
+Copyright © 2026 Somraj Sarkar ([@YelloMush](https://github.com/YelloMush)). Made with Kotlin, from bed.
+
+This project isn't affiliated with YouTube or Google. The videos in the screenshots are open movies by
+[Blender Studio](https://studio.blender.org), shared under Creative Commons Attribution.

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
+const dgram = require('dgram');
 const path = require('path');
 const { spawn } = require('child_process');
 const WebSocket = require('ws');
@@ -103,6 +104,42 @@ test('feeds come from the browser, and errors reach the phone', async () => {
   const req2 = await ext.until((m) => m.type === 'page' && m.path === '/');
   ext.say({ type: 'page', id: req2.id, error: 'Boom' });
   assert.equal((await phone.until((m) => m.kind === 'home')).error, 'Boom');
+  await close();
+});
+
+test('the app can find the laptop, and recognise it again', async () => {
+  const socket = dgram.createSocket('udp4');
+  const answers = [];
+  socket.on('message', (d) => answers.push(JSON.parse(d)));
+  socket.send('something else', PORT, '127.0.0.1');
+  socket.send('yt-remote?', PORT, '127.0.0.1');
+  await settle();
+  socket.close();
+  assert.equal(answers.length, 1);
+  assert.equal(answers[0].port, PORT);
+  assert.ok(!JSON.stringify(answers[0]).includes(PIN), 'never gives the PIN away');
+  const { phone, close } = await pairUp();
+  assert.equal(phone.log.find((m) => m.type === 'auth').id, answers[0].id);
+  await close();
+});
+
+test('a phone with its screen off only hears about real changes', async () => {
+  const { ext, phone, close } = await pairUp();
+  ext.status({ videoId: A, currentTime: 10 });
+  phone.say({ type: 'quiet', on: true });
+  await settle();
+  phone.log.length = 0;
+  ext.status({ videoId: A, currentTime: 10.1 });
+  await settle();
+  assert.equal(phone.log.length, 0, 'just playing along');
+  ext.status({ videoId: A, currentTime: 60 });
+  await phone.until((m) => m.status?.currentTime === 60);
+  ext.status({ videoId: A, currentTime: 60, state: 'paused' });
+  await phone.until((m) => m.status?.state === 'paused');
+  phone.log.length = 0;
+  phone.say({ type: 'hello' });
+  await phone.until((m) => m.type === 'status');
+  await phone.until((m) => m.type === 'queue');
   await close();
 });
 

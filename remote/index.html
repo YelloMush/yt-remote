@@ -25,7 +25,10 @@
   body.has-mini { padding-bottom: calc(var(--nav) + var(--safe-b) + 84px); }
   button { font: inherit; color: inherit; background: var(--card2); border: 0; border-radius: 14px; cursor: pointer; touch-action: manipulation; padding: 0; }
   button:active { transform: scale(0.96); filter: brightness(1.3); }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* only once someone is really using a keyboard: Android shows the ring after typing a PIN otherwise */
+  :focus-visible { outline: none; }
+  input:focus { border-color: #e8453c; }
+  body.keys :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   svg { width: 26px; height: 26px; fill: currentColor; display: block; }
 
   header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-height: 40px; }
@@ -131,10 +134,14 @@
   .pad-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 16px 16px; }
   .pad-btns button { height: 58px; background: #0e0e0e; color: #8a8a8a; font-size: 14px; font-variant-numeric: tabular-nums; }
 
-  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
+  .overlay { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
   .pair { width: 100%; max-width: 340px; text-align: center; }
   .pair input { width: 100%; height: 60px; font-size: 28px; letter-spacing: 10px; text-align: center; border-radius: 16px; border: 1px solid var(--line); background: var(--card2); color: var(--text); margin: 16px 0 12px; }
   .pair button { width: 100%; height: 52px; }
+  .pair input.host { height: 50px; font-size: 16px; letter-spacing: 0; margin: 12px 0 0; }
+  .pair .link { background: transparent; color: var(--muted); font-size: 13px; height: 40px; }
+  .pair .hostbtn { margin-top: 12px; border: 1px solid var(--line); }
+  .pair .hostbtn.on { border-color: var(--accent); }
   .pair .err { color: #ff8a80; min-height: 20px; font-size: 14px; margin-bottom: 8px; }
   .confirm { width: 100%; max-width: 340px; background: var(--card); border-radius: var(--radius); padding: 18px; text-align: center; }
   .confirm .pair-btns { margin-top: 16px; }
@@ -172,6 +179,11 @@
 </header>
 
 <div id="banner" class="banner" hidden></div>
+
+<div id="appCard" class="card stable" hidden>
+  <p>The Android app adds lock-screen controls and your phone's volume buttons, and finds the laptop by itself.</p>
+  <div class="pair-btns"><button id="appNo">Not now</button><button id="appYes" class="primary">Open the app</button></div>
+</div>
 
 <div id="stableCard" class="card stable" hidden>
   <p>Your laptop has a permanent address that keeps working when the router gives it a new one.</p>
@@ -263,6 +275,7 @@
     <div class="card-head"><h2>Laptop, right now</h2></div>
     <div class="laptop"><button id="monitorBtn">Screen off</button><button id="sleepBtn">Sleep laptop</button></div>
   </section>
+  <button class="wide" id="unpairBtn" hidden style="background:transparent;color:var(--muted)">Pair with a different laptop</button>
 </main>
 
 <div class="dock"><div class="dock-in">
@@ -292,7 +305,12 @@
 <div class="overlay" id="pairOverlay" hidden>
   <form class="pair" id="pairForm">
     <h1 style="font-size:20px;margin:0">Pair with your laptop</h1>
-    <p style="color:var(--muted);margin:8px 0 0">Click the YT Remote icon in your laptop's browser and scan the code, or enter the 6-digit PIN at the end of its link.</p>
+    <p style="color:var(--muted);margin:8px 0 0" id="pairHelp">Click the YT Remote icon in your laptop's browser and enter the PIN it shows.</p>
+    <div id="hosts" hidden>
+      <div id="hostList"></div>
+      <input id="hostInput" class="host" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Laptop address, like 192.168.1.20" aria-label="Laptop address" hidden>
+      <button type="button" class="link" id="hostToggle">Type the address instead</button>
+    </div>
     <input id="pinInput" inputmode="numeric" pattern="\d*" maxlength="6" autocomplete="one-time-code" aria-label="PIN">
     <div class="err" id="pairErr" role="alert"></div>
     <button type="submit" class="primary">Connect</button>
@@ -313,6 +331,7 @@
   const $ = (id) => document.getElementById(id);
   const all = (sel) => document.querySelectorAll(sel);
   const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+  const app = window.YTApp || null; // set when this page runs inside the Android app
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
   const store = {
@@ -337,7 +356,12 @@
   const watching = () => (status && status.page === 'watch' ? status : null);
 
   // ---------- connection ----------
+  // In the browser this page holds the connection. In the Android app, the app does
+  // (so the lock screen works too) and passes the messages through.
+  let appOnline = false;
+  const online = () => (app ? appOnline : !!ws);
   function connect() {
+    if (app) return;
     if (!pin) return showPair();
     if (ws && ws.readyState <= 1) return;
     authFailed = false;
@@ -354,6 +378,7 @@
     };
   }
   function send(msg) {
+    if (app && appOnline) { app.send(JSON.stringify(msg)); return true; }
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; }
     toast('Not connected to the laptop');
     return false;
@@ -363,7 +388,7 @@
   function onMessage(m) {
     switch (m.type) {
       case 'auth':
-        if (m.ok) { $('pairOverlay').hidden = true; setConn('on', 'Connected'); }
+        if (m.ok) { $('pairOverlay').hidden = true; setConn('on', m.name || 'Connected'); offerApp(); }
         else { authFailed = true; pin = null; store.del('pin'); showPair(m.reason); }
         break;
       case 'ext': extConnected = m.connected; if (!m.connected) status = null; render(); break;
@@ -380,8 +405,50 @@
       case 'loaded': toast('Playing on the laptop'); showResults('search', { list: [], note: 'Playing your link' }); break;
       case 'stable': offerStable(m.origin); break;
       case 'toast': toast(m.text); break;
+      // from the Android app itself
+      case 'app:conn':
+        appOnline = m.state === 'open';
+        if (!appOnline) { extConnected = false; status = null; }
+        if (m.state === 'open') { $('pairOverlay').hidden = true; setConn('on', m.name || 'Connected'); }
+        else if (m.state === 'unpaired') showPair(m.reason);
+        else setConn(m.state === 'connecting' ? '' : 'off', m.state === 'connecting' ? 'Connecting…' : 'Looking for your laptop…');
+        render();
+        break;
+      case 'app:found': showHosts(m.hosts); break;
+      case 'app:pair': // opened from a pairing link: one tap left to confirm
+        showPair();
+        host = { address: m.host, port: m.port, name: m.host };
+        $('pinInput').value = m.pin;
+        showHosts([host]);
+        break;
+      case 'app:volume': buzz(); nudgeBy(m.by); break;
     }
   }
+
+  // ---------- choosing the laptop (Android app only) ----------
+  let host = null, finding = null;
+  function showHosts(list) {
+    if (!host && list.length) host = list[0];
+    if (host && !list.some((h) => h.address === host.address)) list = [host, ...list];
+    $('hostList').replaceChildren(...list.map((h) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hostbtn' + (h.address === host.address ? ' on' : '');
+      b.textContent = h.name;
+      b.addEventListener('click', () => { host = h; showHosts(list); });
+      return b;
+    }));
+    $('pairHelp').textContent = list.length
+      ? "Click the YT Remote icon in your laptop's browser and enter the PIN it shows."
+      : 'Looking for your laptop. Make sure the YT Remote server is running and both are on the same Wi-Fi.';
+  }
+  $('hostToggle').addEventListener('click', () => {
+    const typing = $('hostInput').hidden;
+    $('hostInput').hidden = !typing;
+    $('hostList').hidden = typing;
+    $('hostToggle').textContent = typing ? 'Find it for me' : 'Type the address instead';
+    if (typing) $('hostInput').focus();
+  });
   function setConn(kind, label) {
     $('dot').className = 'dot ' + kind;
     $('connLabel').textContent = label;
@@ -390,21 +457,34 @@
     $('pairErr').textContent = err || '';
     $('pairOverlay').hidden = false;
     setConn('off', 'Not paired');
-    $('pinInput').focus();
+    if (!app) return $('pinInput').focus();
+    $('hosts').hidden = false;
+    showHosts([]);
+    const look = () => { if ($('pairOverlay').hidden) clearInterval(finding); else app.discover(); };
+    clearInterval(finding);
+    finding = setInterval(look, 3000);
+    look();
   }
   $('pairForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = $('pinInput').value.trim();
     if (!/^\d{6}$/.test(v)) { $('pairErr').textContent = 'The PIN is 6 digits'; return; }
+    $('pinInput').blur();
+    if (app) {
+      const typed = $('hostInput').hidden ? '' : $('hostInput').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      const [address, port] = typed ? typed.split(':') : host ? [host.address, host.port] : [];
+      if (!address) { $('pairErr').textContent = 'No laptop found yet'; return; }
+      $('pairErr').textContent = '';
+      return app.pair(address, Number(port) || 8787, v);
+    }
     pin = v;
     store.set('pin', pin);
-    $('pinInput').blur();
     connect();
   });
 
   // Offer the permanent address, but only after checking that this phone can really reach it
   async function offerStable(origin) {
-    if (location.origin === origin || ['localhost', '127.0.0.1'].includes(location.hostname) || store.get('stableNo') === '1') return;
+    if (app || !$('appCard').hidden || location.origin === origin || ['localhost', '127.0.0.1'].includes(location.hostname) || store.get('stableNo') === '1') return;
     try {
       const res = await fetch(origin + '/ping', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
       if ((await res.text()) !== 'yt-remote') return;
@@ -413,6 +493,18 @@
     $('stableYes').onclick = () => { location.href = `${origin}/?pin=${encodeURIComponent(pin)}`; };
   }
   $('stableNo').addEventListener('click', () => { store.set('stableNo', '1'); $('stableCard').hidden = true; });
+
+  // On an Android browser, point to the app. Without the app installed the link opens the download page.
+  function offerApp() {
+    if (app || !/Android/.test(navigator.userAgent) || store.get('appNo') === '1') return;
+    $('appCard').hidden = false;
+    $('appYes').onclick = () => {
+      const q = new URLSearchParams({ host: location.hostname, port: location.port, pin });
+      const fallback = encodeURIComponent('https://github.com/YelloMush/yt-remote/releases/latest');
+      location.href = `intent://pair?${q}#Intent;scheme=ytremote;package=io.github.yellomush.ytremote;S.browser_fallback_url=${fallback};end`;
+    };
+  }
+  $('appNo').addEventListener('click', () => { store.set('appNo', '1'); $('appCard').hidden = true; });
 
   // ---------- screens ----------
   function show(name) {
@@ -437,7 +529,7 @@
 
   function render() {
     let warn = '';
-    if (ws && !extConnected) warn = "Can't reach the browser. Check that it's open on the laptop with the YT Remote extension on.";
+    if (online() && !extConnected) warn = "Can't reach the browser. Check that it's open on the laptop with the YT Remote extension on.";
     else if (status && status.page === 'none') warn = 'YouTube is closed on the laptop. Pick a video in Browse to open it.';
     else if (status && status.page === 'other') warn = 'No video is open. Pick one in Browse.';
     $('banner').textContent = warn;
@@ -501,7 +593,12 @@
     lastVolSend = Date.now();
     send(volTarget === 'win' ? { type: 'winVolume', set: n } : { type: 'cmd', cmd: 'setVolume', value: n });
   }
-  const nudge = (d) => { buzz(); const v = curVol(); setVolume((v ? v.volume : 0) + d, true); };
+  function nudgeBy(d) {
+    const v = curVol();
+    setVolume((v ? v.volume : 0) + d, true);
+    if (v && !$('pad').hidden) padSay(v.volume + '%');
+  }
+  const nudge = (d) => { buzz(); nudgeBy(d); };
   $('volUp').addEventListener('click', () => nudge(5));
   $('volDown').addEventListener('click', () => nudge(-5));
   $('muteBtn').addEventListener('click', () => {
@@ -513,6 +610,7 @@
   $('vol').addEventListener('change', () => setVolume(Number($('vol').value), true));
   for (const b of all('#volSeg button')) b.addEventListener('click', () => {
     volTarget = b.dataset.vol; store.set('volTarget', volTarget); volHold = 0; renderVolume();
+    if (app) app.setVolumeTarget(volTarget); // for the phone's volume buttons
   });
 
   // ---------- playback ----------
@@ -684,10 +782,12 @@
   }
   $('padOpen').addEventListener('click', () => {
     $('pad').hidden = false;
-    history.pushState({ pad: true }, ''); // so the phone's back button closes it
+    if (app) app.pad(true); // screen stays on, at its dimmest
+    else history.pushState({ pad: true }, ''); // so the phone's back button closes it
   });
-  $('padClose').addEventListener('click', () => history.back());
-  window.addEventListener('popstate', () => { $('pad').hidden = true; });
+  function closePad() { $('pad').hidden = true; if (app) app.pad(false); }
+  $('padClose').addEventListener('click', () => (app ? closePad() : history.back()));
+  window.addEventListener('popstate', closePad);
   $('padTimer').addEventListener('click', () => { buzz(); timer ? send({ type: 'timerAdd', minutes: 15 }) : startTimer(30); });
 
   pad.addEventListener('pointerdown', (e) => {
@@ -729,6 +829,8 @@
   pad.addEventListener('pointerup', (e) => endGesture(e, false));
   pad.addEventListener('pointercancel', (e) => endGesture(e, true));
 
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.add('keys'); });
+
   // ---------- dim + toast ----------
   const applyDim = () => document.body.classList.toggle('dim', store.get('dim') === '1');
   $('dimBtn').addEventListener('click', () => { store.set('dim', store.get('dim') === '1' ? '0' : '1'); applyDim(); });
@@ -745,6 +847,21 @@
   render();
   renderTimer();
   show('remote');
+  if (app) {
+    $('unpairBtn').hidden = false;
+    $('unpairBtn').addEventListener('click', () => { host = null; app.unpair(); });
+    window.onApp = onMessage;
+    // the phone's back button: true if there was something to go back from
+    window.onBack = () => {
+      if (!$('confirmOverlay').hidden) $('confirmOverlay').hidden = true;
+      else if (!$('pad').hidden) closePad();
+      else if (screen !== 'remote') show('remote');
+      else return false;
+      return true;
+    };
+    app.setVolumeTarget(volTarget);
+    app.ready();
+  }
   connect();
 })();
 </script>

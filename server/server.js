@@ -7,6 +7,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const dgram = require('dgram');
+const os = require('os');
 const { WebSocketServer } = require('ws');
 const { monitorOff, sleepPC, SystemVolume } = require('./windows');
 const { extractVideoId, collectVideos, relatedVideos, ytSearch, ytRelated } = require('./youtube');
@@ -19,11 +21,15 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'remote');
 // ---------- config / PIN ----------
 function loadConfig() {
   let cfg = {};
+  let changed = false;
   try { cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { /* first run */ }
   if (!cfg.pin || !/^\d{6}$/.test(cfg.pin)) {
     cfg.pin = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-    fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2));
+    changed = true;
   }
+  // lets the phone app recognise this laptop again after its address changes
+  if (!cfg.id) { cfg.id = crypto.randomUUID(); changed = true; }
+  if (changed) fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2));
   return cfg;
 }
 const config = loadConfig();
@@ -194,6 +200,19 @@ server.on('upgrade', (req, socket, head) => {
   socket.destroy();
 });
 
+// Phones with the screen off ask for "quiet": only real changes, not the position every second
+let statusAt = 0;
+function isNews(prev, next) {
+  const now = Date.now(), elapsed = (now - statusAt) / 1000;
+  statusAt = now;
+  if (!prev || !next) return true;
+  for (const k of ['page', 'videoId', 'title', 'state', 'volume', 'muted', 'rate', 'ad', 'full', 'duration']) {
+    if (prev[k] !== next[k]) return true;
+  }
+  const expected = prev.currentTime + (next.state === 'playing' ? elapsed * (next.rate || 1) : 0);
+  return Math.abs((next.currentTime || 0) - (expected || 0)) > 3; // someone skipped
+}
+
 function onExt(ws) {
   if (ext && ext !== ws) ext.terminate();
   ext = ws;
@@ -206,8 +225,10 @@ function onExt(ws) {
   ws.on('message', (raw) => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type === 'status') {
+      const news = isNews(lastStatus, msg.status);
       lastStatus = msg.status;
-      broadcast({ type: 'status', status: lastStatus });
+      const data = JSON.stringify({ type: 'status', status: lastStatus });
+      for (const r of remotes) if (r.readyState === 1 && (news || !r.quiet)) r.send(data);
       onStatusForTimer(lastStatus);
       onStatusForQueue(lastStatus);
     } else if (msg.type === 'page') {
@@ -233,23 +254,33 @@ const ALLOWED_CMDS = new Set([
   'next', 'prev', 'speed', 'captions', 'theater', 'skipAd', 'fullscreen',
 ]);
 
-function onRemote(ws) {
-  remotes.add(ws);
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
-  send(ws, { type: 'auth', ok: true });
+function sendState(ws) {
   send(ws, { type: 'ext', connected: !!ext });
   if (lastStatus) send(ws, { type: 'status', status: lastStatus });
   send(ws, { type: 'timer', timer: timerPublic() });
   send(ws, { type: 'queue', queue });
   send(ws, { type: 'stable', origin: stableOrigin(PORT) });
   if (winVolume.last) send(ws, { type: 'winVolume', ...winVolume.last });
+}
+
+function onRemote(ws) {
+  remotes.add(ws);
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  send(ws, { type: 'auth', ok: true, id: config.id, name: config.name || os.hostname() });
+  sendState(ws);
   winVolume.start();
   updateWatch();
 
   ws.on('message', async (raw) => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     switch (msg.type) {
+      case 'hello': // the app's screen just opened and needs everything again
+        sendState(ws);
+        break;
+      case 'quiet':
+        ws.quiet = !!msg.on;
+        break;
       case 'cmd':
         if (msg.cmd === 'next' && queue.length) { playNextQueued(ws); break; }
         if (msg.cmd === 'toggle' || msg.cmd === 'play') holdVideoId = null;
@@ -280,7 +311,8 @@ function onRemote(ws) {
         const item = queueItem(msg.video);
         if (!item) break;
         if (queue.length >= 50) { toast(ws, 'The queue is full'); break; }
-        setQueue(msg.first ? [item, ...queue] : [...queue, item]);
+        if (!item.title) Object.assign(item, await lookUp(item.videoId)); // shared links come without one
+        setQueue([...queue, item]);
         break;
       }
       case 'queueRemove':
@@ -315,6 +347,16 @@ function onRemote(ws) {
     if (!remotes.size) winVolume.stopSoon();
     updateWatch();
   });
+}
+
+async function lookUp(videoId) {
+  try {
+    const url = 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + videoId);
+    const info = await (await fetch(url, { signal: AbortSignal.timeout(4000) })).json();
+    return { title: String(info.title).slice(0, 200), channel: String(info.author_name).slice(0, 200) };
+  } catch {
+    return { title: 'YouTube video' };
+  }
 }
 
 const FEEDS = { home: '/', subs: '/feed/subscriptions' };
@@ -464,6 +506,16 @@ function fireTimer() {
   if (t.action === 'monitor') setTimeout(monitorOff, 2500);
   if (t.action === 'sleep') setTimeout(sleepPC, 3000);
 }
+
+// ---------- discovery ----------
+// The phone app asks the whole Wi-Fi "yt-remote?", and this answers with where to connect.
+const finder = dgram.createSocket('udp4');
+finder.on('message', (data, from) => {
+  if (data.toString() !== 'yt-remote?') return;
+  finder.send(JSON.stringify({ app: 'yt-remote', id: config.id, name: config.name || os.hostname(), port: PORT }), from.port, from.address);
+});
+finder.on('error', (e) => { console.error('[discovery]', e.message); finder.close(); });
+finder.bind(PORT);
 
 // ---------- start ----------
 server.on('error', (e) => {

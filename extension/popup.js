@@ -14,6 +14,7 @@ chrome.runtime.sendMessage({ q: 'state' }, (state) => {
     return;
   }
   $('pair').hidden = false;
+  $('pin').textContent = state.pair.pin;
   $('url').textContent = state.pair.url;
   drawQr($('qr'), state.pair.matrix);
 });

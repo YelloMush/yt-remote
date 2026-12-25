@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Remote",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Lets the yt-remote server on this laptop control YouTube from your phone.",
   "minimum_chrome_version": "116",
   "permissions": ["scripting", "tabs", "alarms"],

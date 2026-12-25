@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+# the release signing key and its password: never commit these
+signing/
+*.jks
