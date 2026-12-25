@@ -113,7 +113,8 @@ test('the app can find the laptop, and recognise it again', async () => {
   socket.on('message', (d) => answers.push(JSON.parse(d)));
   socket.send('something else', PORT, '127.0.0.1');
   socket.send('yt-remote?', PORT, '127.0.0.1');
-  await settle();
+  for (let i = 0; i < 100 && !answers.length; i++) await new Promise((r) => setTimeout(r, 20));
+  await settle(); // time for a second answer, which would be wrong
   socket.close();
   assert.equal(answers.length, 1);
   assert.equal(answers[0].port, PORT);
