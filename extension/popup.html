@@ -11,11 +11,18 @@
     .dot.off { background: #e5484d; }
     p { color: #aaa; margin: 10px 0 0; line-height: 1.4; }
     code { color: #ddd; }
+    canvas { display: block; width: 100%; margin-top: 12px; border-radius: 8px; image-rendering: pixelated; }
+    .link { color: #ddd; user-select: all; word-break: break-all; }
   </style>
 </head>
 <body>
   <h1>YT Remote</h1>
   <div class="row"><span id="dot" class="dot"></span><span id="label">Checking…</span></div>
+  <div id="pair" hidden>
+    <canvas id="qr"></canvas>
+    <p>Scan with your phone on the same Wi-Fi, or type:</p>
+    <p class="link" id="url"></p>
+  </div>
   <p id="hint"></p>
   <script src="popup.js"></script>
 </body>

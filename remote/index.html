@@ -14,288 +14,348 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
   :root {
-    --bg: #000;
-    --card: #121212;
-    --card2: #1c1c1c;
-    --line: #2a2a2a;
-    --text: #ececec;
-    --muted: #8a8a8a;
-    --accent: #e8453c;
-    --accent-dim: #3a1513;
-    --ok: #3ecf6e;
-    --radius: 18px;
+    --bg: #000; --card: #121212; --card2: #1c1c1c; --line: #2a2a2a;
+    --text: #ececec; --muted: #8f8f8f; --accent: #e8453c; --accent-dim: #3a1513; --ok: #3ecf6e;
+    --radius: 18px; --nav: 64px; --safe-b: env(safe-area-inset-bottom, 0px);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { padding: max(14px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; user-select: none; }
-  body.dim { filter: brightness(0.55); }
-  button { font: inherit; color: inherit; background: var(--card2); border: 0; border-radius: 14px; cursor: pointer; touch-action: manipulation; }
-  button:active { transform: scale(0.95); filter: brightness(1.3); }
-  button:disabled { opacity: .35; }
+  body { padding: max(12px, env(safe-area-inset-top)) 16px calc(var(--nav) + var(--safe-b) + 20px); max-width: 520px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+  body.has-mini { padding-bottom: calc(var(--nav) + var(--safe-b) + 84px); }
+  button { font: inherit; color: inherit; background: var(--card2); border: 0; border-radius: 14px; cursor: pointer; touch-action: manipulation; padding: 0; }
+  button:active { transform: scale(0.96); filter: brightness(1.3); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   svg { width: 26px; height: 26px; fill: currentColor; display: block; }
 
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  header h1 { font-size: 17px; margin: 0; flex: 1; letter-spacing: .2px; }
-  .conn { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #666; }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-height: 40px; }
+  .conn { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); flex: 1; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #666; flex: none; }
   .dot.on { background: var(--ok); } .dot.off { background: var(--accent); }
-  .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; background: transparent; }
+  .icon-btn { width: 44px; height: 40px; display: grid; place-items: center; background: transparent; color: var(--muted); }
   .icon-btn svg { width: 22px; height: 22px; }
+  .timer-badge { height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-variant-numeric: tabular-nums; background: var(--accent-dim); color: #ffb4ae; }
 
   .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
-  .banner { background: var(--accent-dim); color: #ffb4ae; border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; display: none; }
-  .banner.show { display: block; }
+  .banner { background: var(--accent-dim); color: #ffb4ae; border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+  .stable { font-size: 14px; }
+  .stable p { margin: 0 0 10px; }
+  .pair-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pair-btns button { height: 46px; }
+  .primary { background: var(--accent); color: #fff; font-weight: 600; }
 
-  .now { display: flex; gap: 12px; align-items: center; }
-  .thumb { width: 112px; aspect-ratio: 16/9; border-radius: 10px; background: var(--card2) center/cover no-repeat; flex: none; }
-  .meta { min-width: 0; }
+  /* now playing */
+  .art { width: 100%; aspect-ratio: 16/9; border-radius: 12px; background: var(--card2) center/cover no-repeat; margin-bottom: 12px; max-height: 26vh; }
   .title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .channel { color: var(--muted); font-size: 13px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #f5c518; color: #000; font-weight: 700; margin-left: 6px; vertical-align: middle; }
 
-  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; background: transparent; margin: 0; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; margin: 0; touch-action: none; }
   input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) 0/var(--p, 0%) 100% no-repeat, #333; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #fff; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; }
   input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #333; }
   input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
-  input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; }
-  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
+  input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -6px; font-variant-numeric: tabular-nums; }
 
-  .transport { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr; gap: 10px; align-items: center; margin: 6px 0 4px; }
-  .transport button { height: 64px; display: grid; place-items: center; }
-  .transport .big { height: 84px; border-radius: 26px; background: var(--accent); color: #fff; }
+  .transport { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr; gap: 8px; align-items: center; margin-top: 10px; }
+  .transport button { height: 62px; display: grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .transport .big { height: 78px; border-radius: 26px; background: var(--accent); color: #fff; }
   .transport .big svg { width: 40px; height: 40px; }
 
-  .vol { display: grid; grid-template-columns: 52px 52px 1fr 52px; gap: 10px; align-items: center; }
-  .vol button { height: 52px; display: grid; place-items: center; }
-  .vol .val { text-align: center; font-size: 12px; color: var(--muted); margin-top: -2px; font-variant-numeric: tabular-nums; }
-  .vol button.on { color: var(--accent); }
+  .vol { display: grid; grid-template-columns: 50px 50px 1fr 50px; gap: 10px; align-items: center; }
+  .vol button { height: 50px; display: grid; place-items: center; }
+  .vol .on { color: var(--accent); }
+  .vol-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: var(--muted); gap: 10px; }
+  .vol-head output { font-variant-numeric: tabular-nums; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { padding: 10px 14px; border-radius: 999px; font-size: 14px; }
+  .chip { padding: 0 14px; min-height: 44px; border-radius: 999px; font-size: 14px; }
   .chip.on { background: var(--accent); color: #fff; }
-  .chip.ad { background: #f5c518; color: #000; font-weight: 600; display: none; }
-  .chip.ad.show { display: inline-block; }
+  .chip.ad { background: #f5c518; color: #000; font-weight: 600; }
 
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
-  .timer-active { text-align: center; }
-  .countdown { font-size: 44px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
-  .timer-sub { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
-  .timer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .timer-actions button { height: 48px; }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--card2); padding: 4px; border-radius: 14px; margin-top: 12px; }
-  .seg button { background: transparent; padding: 9px 4px; font-size: 13px; border-radius: 10px; }
-  .seg button.on { background: #333; }
-  .check { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; margin-top: 10px; }
-  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  h2 { font-size: 14px; color: var(--muted); margin: 0; font-weight: 600; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .card-head button { background: transparent; color: var(--muted); font-size: 13px; padding: 8px; margin: -8px; }
 
-  .tabs { display: flex; gap: 8px; margin-bottom: 10px; }
-  .tabs button { flex: 1; height: 40px; background: transparent; border: 1px solid var(--line); }
-  .tabs button.on { background: var(--card2); border-color: transparent; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--card2); padding: 4px; border-radius: 14px; }
+  .seg button { background: transparent; min-height: 40px; padding: 0 10px; font-size: 13px; border-radius: 10px; color: var(--muted); }
+  .seg button.on { background: #363636; color: var(--text); }
+
+  /* sleep */
+  .countdown { font-size: 52px; font-weight: 300; font-variant-numeric: tabular-nums; text-align: center; }
+  .timer-sub { color: var(--muted); font-size: 14px; margin: 2px 0 14px; text-align: center; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 8px; }
+  .presets button { height: 58px; font-size: 16px; }
+  .wide { width: 100%; height: 50px; }
+  .label { color: var(--muted); font-size: 13px; margin: 16px 0 8px; }
+  .check { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 14px; min-height: 44px; margin-top: 6px; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+  /* browse */
+  #feedSeg { margin-bottom: 10px; }
   form.search { display: flex; gap: 8px; margin-bottom: 10px; }
   form.search input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2); color: var(--text); padding: 0 14px; font: inherit; font-size: 16px; }
   form.search button { width: 56px; height: 48px; display: grid; place-items: center; }
-  .results { display: flex; flex-direction: column; gap: 4px; }
-  .result { display: flex; gap: 10px; text-align: left; background: transparent; padding: 6px; border-radius: 12px; align-items: flex-start; }
-  .result .rthumb { width: 132px; aspect-ratio: 16/9; flex: none; border-radius: 9px; background: var(--card2) center/cover no-repeat; position: relative; }
-  .result .len { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.8); font-size: 11px; padding: 1px 4px; border-radius: 4px; }
-  .result .rtitle { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .result .rsub { font-size: 12px; color: var(--muted); margin-top: 3px; }
-  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 14px 0; }
+  .row { display: flex; align-items: center; gap: 4px; }
+  .play { flex: 1; min-width: 0; display: flex; gap: 10px; text-align: left; background: transparent; padding: 6px 0; border-radius: 12px; align-items: flex-start; }
+  .rthumb { width: 128px; aspect-ratio: 16/9; flex: none; border-radius: 9px; background: var(--card2) center/cover no-repeat; position: relative; }
+  .row.small .rthumb { width: 76px; }
+  .len { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.8); font-size: 11px; padding: 1px 4px; border-radius: 4px; }
+  .rmeta { min-width: 0; flex: 1; }
+  .rtitle { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .rsub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side { width: 44px; height: 48px; flex: none; display: grid; place-items: center; background: transparent; color: var(--muted); }
+  .side.done { color: var(--ok); }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 28px 12px; }
 
   .laptop { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .laptop button { height: 52px; display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 14px; }
-  .laptop svg { width: 20px; height: 20px; }
+  .laptop button { height: 54px; }
 
-  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
-  .overlay.show { display: flex; }
+  /* bottom bar */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; background: #0b0b0b; border-top: 1px solid var(--line); padding-bottom: var(--safe-b); z-index: 5; }
+  .dock-in { max-width: 520px; margin: 0 auto; }
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); height: var(--nav); }
+  nav button { background: transparent; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 0; }
+  nav button.on { color: var(--text); }
+  nav button.on svg { color: var(--accent); }
+  .mini { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--line); }
+  .mini .mtitle { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini button { width: 48px; height: 46px; display: grid; place-items: center; }
+
+  /* touchpad */
+  .pad { position: fixed; inset: 0; background: #000; z-index: 8; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 var(--safe-b); touch-action: none; }
+  .pad-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; touch-action: none; }
+  .pad-big { font-size: 56px; font-weight: 300; font-variant-numeric: tabular-nums; color: #b5b5b5; min-height: 76px; }
+  .pad-hint { color: #6e6e6e; font-size: 14px; line-height: 1.7; }
+  .pad-title { color: #6e6e6e; font-size: 13px; max-width: 300px; margin-bottom: 20px; }
+  .pad-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 16px 16px; }
+  .pad-btns button { height: 58px; background: #0e0e0e; color: #8a8a8a; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
   .pair { width: 100%; max-width: 340px; text-align: center; }
   .pair input { width: 100%; height: 60px; font-size: 28px; letter-spacing: 10px; text-align: center; border-radius: 16px; border: 1px solid var(--line); background: var(--card2); color: var(--text); margin: 16px 0 12px; }
-  .pair button { width: 100%; height: 52px; background: var(--accent); color: #fff; font-weight: 600; }
-  .pair .err { color: #ff8a80; min-height: 20px; font-size: 14px; }
+  .pair button { width: 100%; height: 52px; }
+  .pair .err { color: #ff8a80; min-height: 20px; font-size: 14px; margin-bottom: 8px; }
   .confirm { width: 100%; max-width: 340px; background: var(--card); border-radius: var(--radius); padding: 18px; text-align: center; }
-  .confirm .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-  .confirm .btns button { height: 48px; }
-  .confirm .btns .danger { background: var(--accent); color: #fff; }
+  .confirm .pair-btns { margin-top: 16px; }
 
-  .toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); background: #2b2b2b; padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; max-width: calc(100% - 32px); z-index: 20; }
+  .toast { position: fixed; left: 50%; bottom: calc(var(--nav) + var(--safe-b) + 20px); transform: translateX(-50%) translateY(12px); background: #2f2f2f; padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; width: max-content; max-width: calc(100% - 32px); z-index: 20; }
   .toast.show { opacity: 1; transform: translateX(-50%); }
+  /* an overlay instead of a filter: filters on <body> break fixed positioning */
+  body.dim::after { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.5); pointer-events: none; z-index: 30; }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm18.5.9-1.4-1.4-2.1 2.1-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4-2.1-2.1z"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-remote" viewBox="0 0 24 24"><path d="M8 1h8a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm4 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-2 9v2h4v-2zm0 4v2h4v-2z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path d="M12 2 8 6h3v5H6V8l-4 4 4 4v-3h5v5H8l4 4 4-4h-3v-5h5v3l4-4-4-4v3h-5V6h3z"/></symbol>
+</svg>
+
 <header>
-  <h1>YT Remote</h1>
-  <div class="conn"><span id="dot" class="dot"></span><span id="connLabel">Connecting…</span></div>
-  <button class="icon-btn" id="dimBtn" title="Dim this page">
-    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
-  </button>
+  <div class="conn"><span id="dot" class="dot"></span><span id="connLabel" role="status">Connecting…</span></div>
+  <button class="timer-badge" id="timerBadge" hidden aria-label="Sleep timer"></button>
+  <button class="icon-btn" id="dimBtn" aria-label="Dim this page"><svg><use href="#i-sun"/></svg></button>
 </header>
 
-<div id="banner" class="banner"></div>
+<div id="banner" class="banner" hidden></div>
 
-<!-- Now playing -->
-<section class="card">
-  <div class="now">
-    <div id="thumb" class="thumb"></div>
-    <div class="meta">
-      <div class="title" id="title">Nothing playing</div>
-      <div class="channel" id="channel">Open a YouTube video on the laptop</div>
+<div id="stableCard" class="card stable" hidden>
+  <p>Your laptop has a permanent address that keeps working when the router gives it a new one.</p>
+  <div class="pair-btns"><button id="stableNo">Not now</button><button id="stableYes" class="primary">Switch to it</button></div>
+</div>
+
+<!-- Remote -->
+<main id="screen-remote">
+  <section class="card">
+    <div id="thumb" class="art"></div>
+    <div class="title" id="title">Nothing playing</div>
+    <div class="channel" id="channel"></div>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+    <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+    <div class="transport">
+      <button data-cmd="prev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+      <button data-cmd="seekBy" data-value="-10" aria-label="Back 10 seconds">−10</button>
+      <button data-cmd="toggle" class="big" aria-label="Play or pause"><svg><use class="playUse" href="#i-play"/></svg></button>
+      <button data-cmd="seekBy" data-value="10" aria-label="Forward 10 seconds">+10</button>
+      <button data-cmd="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
     </div>
-  </div>
-  <input id="seek" type="range" min="0" max="1000" value="0" style="margin-top:10px">
-  <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  </section>
 
-  <div class="transport">
-    <button data-cmd="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
-    <button data-cmd="seekBy" data-value="-10" title="Back 10s"><svg viewBox="0 0 24 24"><path d="M11.99 5V1l-5 5 5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6h-2c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8zm-1.1 11h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09V16zm4.28-1.76c0 .32-.03.6-.1.82s-.17.42-.29.57-.28.26-.45.33-.37.1-.59.1-.41-.03-.59-.1-.33-.18-.46-.33-.23-.34-.3-.57-.11-.5-.11-.82v-.74c0-.32.03-.6.1-.82s.17-.42.29-.57.28-.26.45-.33.37-.1.59-.1.41.03.59.1.33.18.46.33.23.34.3.57.11.5.11.82v.74zm-.85-.86c0-.19-.01-.35-.04-.48s-.07-.23-.12-.31-.11-.14-.19-.17-.16-.05-.25-.05-.18.02-.25.05-.14.09-.19.17-.09.18-.12.31-.04.29-.04.48v.97c0 .19.01.35.04.48s.07.24.12.32.11.14.19.17.16.05.25.05.18-.02.25-.05.14-.09.19-.17.09-.19.11-.32.04-.29.04-.48v-.97z"/></svg></button>
-    <button data-cmd="toggle" class="big" id="playBtn" title="Play / pause">
-      <svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg>
-    </button>
-    <button data-cmd="seekBy" data-value="10" title="Forward 10s"><svg viewBox="0 0 24 24"><path d="M18 13c0 3.31-2.69 6-6 6s-6-2.69-6-6 2.69-6 6-6v4l5-5-5-5v4c-4.42 0-8 3.58-8 8s3.58 8 8 8 8-3.58 8-8h-2zm-7.46 2.22c-.06.05-.12.09-.2.12s-.17.04-.27.04a.9.9 0 0 1-.3-.05.7.7 0 0 1-.23-.13.61.61 0 0 1-.15-.2.63.63 0 0 1-.06-.25h-.85c0 .21.04.4.12.56s.18.3.32.42.29.21.47.28.38.09.58.09c.22 0 .42-.03.61-.09s.35-.15.48-.26.24-.25.31-.42.11-.35.11-.56c0-.23-.05-.43-.16-.6s-.29-.3-.54-.39c.1-.05.2-.1.28-.17s.15-.14.2-.22.1-.16.13-.25.04-.18.04-.27c0-.2-.04-.37-.1-.53s-.17-.28-.29-.38-.28-.18-.46-.23-.37-.08-.59-.08c-.19 0-.38.03-.54.08s-.32.13-.44.23-.23.22-.3.37-.11.3-.11.48h.85a.43.43 0 0 1 .14-.33c.04-.04.1-.08.16-.1s.14-.04.22-.04c.18 0 .32.05.41.15s.13.23.13.4c0 .09-.01.16-.04.24s-.06.13-.11.18-.11.09-.18.12-.17.04-.27.04h-.48v.65h.48c.1 0 .19.01.27.04s.15.06.2.11.1.11.13.19.04.16.04.26c0 .1-.01.19-.04.27s-.07.14-.13.19zm3.62-3.57c-.18-.07-.37-.1-.59-.1s-.41.03-.59.1-.33.18-.45.33-.23.34-.29.57-.1.5-.1.82v.74c0 .32.04.6.11.82s.17.42.3.57.28.26.46.33.37.1.59.1.41-.03.59-.1.33-.18.45-.33.22-.34.29-.57.1-.5.1-.82v-.74c0-.32-.04-.6-.11-.82s-.17-.42-.3-.57-.28-.26-.46-.33zm.01 2.57c0 .19-.01.35-.04.48s-.06.24-.11.32-.11.14-.19.17-.16.05-.25.05-.18-.02-.25-.05-.14-.09-.19-.17-.09-.19-.12-.32-.04-.29-.04-.48v-.97c0-.19.01-.35.04-.48s.06-.23.12-.31.11-.14.19-.17.16-.05.25-.05.18.02.25.05.14.09.19.17.09.18.12.31.04.29.04.48v.97z"/></svg></button>
-    <button data-cmd="next" title="Next"><svg viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
-  </div>
-</section>
-
-<!-- Volume + extras -->
-<section class="card">
-  <div class="vol">
-    <button data-cmd="mute" id="muteBtn" title="Mute"><svg viewBox="0 0 24 24" id="muteIcon"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg></button>
-    <button data-cmd="volumeBy" data-value="-5" title="Volume down"><svg viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></svg></button>
-    <div>
-      <input id="vol" type="range" min="0" max="100" value="50">
-      <div class="val" id="volVal">–</div>
+  <section class="card">
+    <div class="vol-head">
+      <div class="seg" id="volSeg"><button data-vol="yt" class="on">YouTube</button><button data-vol="win">Laptop</button></div>
+      <output id="volVal">–</output>
     </div>
-    <button data-cmd="volumeBy" data-value="5" title="Volume up"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
-  </div>
-  <div class="chips" style="margin-top:12px">
-    <button class="chip" id="speedBtn">Speed 1×</button>
+    <div class="vol">
+      <button id="muteBtn" aria-label="Mute"><svg><use id="muteUse" href="#i-vol"/></svg></button>
+      <button id="volDown" aria-label="Volume down"><svg><use href="#i-minus"/></svg></button>
+      <input id="vol" type="range" min="0" max="100" value="50" aria-label="Volume">
+      <button id="volUp" aria-label="Volume up"><svg><use href="#i-plus"/></svg></button>
+    </div>
+  </section>
+
+  <section class="card chips">
+    <button class="chip ad" id="adBtn" data-cmd="skipAd" hidden>Skip ad</button>
+    <button class="chip" id="fullBtn" data-cmd="fullscreen">Fullscreen</button>
     <button class="chip" id="ccBtn" data-cmd="captions">Captions</button>
+    <button class="chip" id="speedBtn">Speed 1×</button>
     <button class="chip" id="theaterBtn" data-cmd="theater">Theater</button>
-    <button class="chip ad" id="adBtn" data-cmd="skipAd">Skip ad</button>
-  </div>
-</section>
+  </section>
 
-<!-- Sleep timer -->
-<section class="card" id="timerCard">
-  <h2>Sleep timer</h2>
-  <div id="timerActive" class="timer-active" hidden>
-    <div class="countdown" id="countdown">00:00</div>
-    <div class="timer-sub" id="timerSub"></div>
-    <div class="timer-actions">
-      <button id="timerAdd">+15 min</button>
-      <button id="timerCancel">Cancel</button>
-    </div>
-  </div>
-  <div id="timerSetup">
-    <div class="chips">
-      <button class="chip" data-min="15">15m</button>
-      <button class="chip" data-min="30">30m</button>
-      <button class="chip" data-min="45">45m</button>
-      <button class="chip" data-min="60">1h</button>
-      <button class="chip" data-min="90">1.5h</button>
-      <button class="chip" data-min="120">2h</button>
-      <button class="chip" data-end="1">End of video</button>
-    </div>
-    <div class="seg" id="actionSeg">
-      <button data-action="pause" class="on">Just pause</button>
-      <button data-action="monitor">+ Screen off</button>
-      <button data-action="sleep">+ Sleep PC</button>
-    </div>
-    <label class="check"><input type="checkbox" id="fade" checked> Fade volume out over the last minute</label>
-  </div>
-</section>
+  <section class="card" id="queueCard" hidden>
+    <div class="card-head"><h2 id="queueHead">Queue</h2><button id="queueClear">Clear</button></div>
+    <div id="queueList"></div>
+  </section>
+</main>
 
-<!-- Search / Up next -->
-<section class="card">
-  <div class="tabs">
-    <button id="tabSearch" class="on">Search</button>
-    <button id="tabRelated">Up next</button>
+<!-- Browse -->
+<main id="screen-browse" hidden>
+  <div class="seg" id="feedSeg">
+    <button data-feed="home">For you</button>
+    <button data-feed="subs">Subs</button>
+    <button data-feed="related">Up next</button>
+    <button data-feed="search">Search</button>
   </div>
-  <form class="search" id="searchForm" autocomplete="off">
-    <input id="q" type="search" placeholder="Search or paste a YouTube link" enterkeyhint="search">
-    <button type="submit" title="Search"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+  <form class="search" id="searchForm" autocomplete="off" hidden>
+    <input id="q" type="search" placeholder="Search or paste a link" enterkeyhint="search" aria-label="Search YouTube">
+    <button type="submit" aria-label="Search"><svg><use href="#i-search"/></svg></button>
   </form>
-  <div class="results" id="results"><div class="empty">Search for something to watch</div></div>
-</section>
+  <div id="results"></div>
+</main>
 
-<!-- Laptop -->
-<section class="card">
-  <h2>Laptop</h2>
-  <div class="laptop">
-    <button id="monitorBtn"><svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg>Screen off</button>
-    <button id="sleepBtn"><svg viewBox="0 0 24 24"><path d="M9 2c-1.05 0-2.05.16-3 .46 4.06 1.27 7 5.06 7 9.54 0 4.48-2.94 8.27-7 9.54.95.3 1.95.46 3 .46 5.52 0 10-4.48 10-10S14.52 2 9 2z"/></svg>Sleep PC</button>
+<!-- Sleep -->
+<main id="screen-sleep" hidden>
+  <section class="card">
+    <div id="timerActive" hidden>
+      <div class="countdown" id="countdown">00:00</div>
+      <div class="timer-sub" id="timerSub"></div>
+      <div class="pair-btns"><button id="timerAdd">+15 min</button><button id="timerCancel">Cancel</button></div>
+    </div>
+    <div id="timerSetup">
+      <h2>Stop playing after</h2>
+      <div class="presets">
+        <button data-min="15">15 min</button><button data-min="30">30 min</button><button data-min="45">45 min</button>
+        <button data-min="60">1 hour</button><button data-min="90">1.5 h</button><button data-min="120">2 hours</button>
+      </div>
+      <button class="wide" id="timerEnd">End of this video</button>
+      <div class="label">When it stops</div>
+      <div class="seg" id="actionSeg">
+        <button data-action="pause">Pause</button><button data-action="monitor">Screen off</button><button data-action="sleep">Sleep laptop</button>
+      </div>
+      <label class="check"><input type="checkbox" id="fade"> Fade the volume out in the last minute</label>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Laptop, right now</h2></div>
+    <div class="laptop"><button id="monitorBtn">Screen off</button><button id="sleepBtn">Sleep laptop</button></div>
+  </section>
+</main>
+
+<div class="dock"><div class="dock-in">
+  <div class="mini" id="mini" hidden>
+    <div class="mtitle" id="miniTitle"></div>
+    <button data-cmd="toggle" aria-label="Play or pause"><svg><use class="playUse" href="#i-play"/></svg></button>
+    <button data-cmd="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
   </div>
-</section>
+  <nav>
+    <button data-screen="remote"><svg><use href="#i-remote"/></svg>Remote</button>
+    <button data-screen="browse"><svg><use href="#i-list"/></svg>Browse</button>
+    <button data-screen="sleep"><svg><use href="#i-moon"/></svg>Sleep</button>
+    <button id="padOpen"><svg><use href="#i-pad"/></svg>Touchpad</button>
+  </nav>
+</div></div>
 
-<!-- Pair overlay -->
-<div class="overlay" id="pairOverlay">
+<!-- Touchpad: usable without looking -->
+<div class="pad" id="pad" hidden>
+  <div class="pad-area" id="padArea">
+    <div class="pad-title" id="padTitle"></div>
+    <div class="pad-big" id="padBig"></div>
+    <div class="pad-hint">Tap to play or pause<br>Swipe up or down for volume<br>Swipe sideways to skip</div>
+  </div>
+  <div class="pad-btns"><button id="padClose">Close</button><button id="padTimer">Sleep in 30</button><button data-cmd="next">Next video</button></div>
+</div>
+
+<div class="overlay" id="pairOverlay" hidden>
   <form class="pair" id="pairForm">
     <h1 style="font-size:20px;margin:0">Pair with your laptop</h1>
-    <p style="color:var(--muted);margin:8px 0 0">Enter the 6-digit PIN shown in the server window.</p>
-    <input id="pinInput" inputmode="numeric" pattern="\d*" maxlength="6" autocomplete="one-time-code">
-    <div class="err" id="pairErr"></div>
-    <button type="submit">Connect</button>
+    <p style="color:var(--muted);margin:8px 0 0">Click the YT Remote icon in your laptop's browser and scan the code, or enter the 6-digit PIN at the end of its link.</p>
+    <input id="pinInput" inputmode="numeric" pattern="\d*" maxlength="6" autocomplete="one-time-code" aria-label="PIN">
+    <div class="err" id="pairErr" role="alert"></div>
+    <button type="submit" class="primary">Connect</button>
   </form>
 </div>
 
-<!-- Confirm overlay -->
-<div class="overlay" id="confirmOverlay">
+<div class="overlay" id="confirmOverlay" hidden>
   <div class="confirm">
-    <div id="confirmText"></div>
-    <div class="btns"><button id="confirmNo">Cancel</button><button class="danger" id="confirmYes">Yes</button></div>
+    <div>Pause and put the laptop to sleep? You'll have to wake it by hand.</div>
+    <div class="pair-btns"><button id="confirmNo">Cancel</button><button class="primary" id="confirmYes">Sleep laptop</button></div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const ICON_PLAY = '<path d="M8 5v14l11-7z"/>';
-  const ICON_PAUSE = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
-  const ICON_VOL = '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>';
-  const ICON_MUTED = '<path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/>';
+  const all = (sel) => document.querySelectorAll(sel);
   const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
-  // ---------- PIN ----------
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch {} },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
   const qs = new URLSearchParams(location.search);
+  let pin = qs.get('pin') || store.get('pin');
   if (qs.get('pin')) {
-    store.set('pin', qs.get('pin'));
+    store.set('pin', pin);
     history.replaceState(null, '', location.pathname); // keep the PIN out of the visible URL
   }
 
   // ---------- state ----------
   let ws = null, authFailed = false, reconnectTimer = null;
-  let status = null, timer = null, extConnected = false;
-  let seeking = false, volDragUntil = 0, lastVolSend = 0;
+  let status = null, timer = null, extConnected = false, queue = [], winVol = null;
+  let seeking = false, volHold = 0, lastVolSend = 0;
+  let screen = 'remote';
   let action = store.get('timerAction') || 'pause';
-  let resultsTab = 'search';
+  let volTarget = store.get('volTarget') === 'win' ? 'win' : 'yt';
+  const watching = () => (status && status.page === 'watch' ? status : null);
 
   // ---------- connection ----------
   function connect() {
-    const pin = store.get('pin');
     if (!pin) return showPair();
     if (ws && ws.readyState <= 1) return;
     authFailed = false;
-    setConn('wait', 'Connecting…');
-    ws = new WebSocket(`ws://${location.host}/remote?pin=${encodeURIComponent(pin)}`);
-    ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-    ws.onclose = () => {
+    setConn('', 'Connecting…');
+    const sock = ws = new WebSocket(`ws://${location.host}/remote?pin=${encodeURIComponent(pin)}`);
+    sock.onmessage = (e) => onMessage(JSON.parse(e.data));
+    sock.onclose = () => {
+      if (ws !== sock) return;
       ws = null;
       if (authFailed) return;
-      setConn('off', 'Offline');
+      setConn('off', 'Laptop not reachable. Retrying…');
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(connect, 2000);
     };
   }
   function send(msg) {
     if (ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; }
-    toast('Not connected to laptop');
+    toast('Not connected to the laptop');
     return false;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) connect(); });
@@ -303,146 +363,175 @@
   function onMessage(m) {
     switch (m.type) {
       case 'auth':
-        if (m.ok) { $('pairOverlay').classList.remove('show'); setConn('on', 'Connected'); }
-        else { authFailed = true; store.del('pin'); showPair(m.reason); }
+        if (m.ok) { $('pairOverlay').hidden = true; setConn('on', 'Connected'); }
+        else { authFailed = true; pin = null; store.del('pin'); showPair(m.reason); }
         break;
       case 'ext': extConnected = m.connected; if (!m.connected) status = null; render(); break;
       case 'status': status = m.status; render(); break;
-      case 'timer': timer = m.timer; renderTimer(); break;
-      case 'results': if (m.kind === resultsTab) renderResults(m.results, m.kind); break;
+      case 'timer':
+        timer = m.timer;
+        // count from this phone's clock, in case it differs from the laptop's
+        if (timer) timer.endsAt = Date.now() + timer.left;
+        renderTimer();
+        break;
+      case 'queue': queue = m.queue; renderQueue(); break;
+      case 'winVolume': winVol = { volume: m.volume, muted: m.muted }; renderVolume(); break;
+      case 'results': onResults(m); break;
+      case 'loaded': toast('Playing on the laptop'); showResults('search', { list: [], note: 'Playing your link' }); break;
+      case 'stable': offerStable(m.origin); break;
       case 'toast': toast(m.text); break;
     }
   }
-
   function setConn(kind, label) {
-    $('dot').className = 'dot ' + (kind === 'on' ? 'on' : kind === 'off' ? 'off' : '');
+    $('dot').className = 'dot ' + kind;
     $('connLabel').textContent = label;
   }
-
   function showPair(err) {
     $('pairErr').textContent = err || '';
-    $('pairOverlay').classList.add('show');
+    $('pairOverlay').hidden = false;
     setConn('off', 'Not paired');
-    setTimeout(() => $('pinInput').focus(), 50);
+    $('pinInput').focus();
   }
   $('pairForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const pin = $('pinInput').value.trim();
-    if (!/^\d{6}$/.test(pin)) return ($('pairErr').textContent = 'PIN is 6 digits');
+    const v = $('pinInput').value.trim();
+    if (!/^\d{6}$/.test(v)) { $('pairErr').textContent = 'The PIN is 6 digits'; return; }
+    pin = v;
     store.set('pin', pin);
     $('pinInput').blur();
     connect();
   });
 
+  // Offer the permanent address, but only after checking that this phone can really reach it
+  async function offerStable(origin) {
+    if (location.origin === origin || ['localhost', '127.0.0.1'].includes(location.hostname) || store.get('stableNo') === '1') return;
+    try {
+      const res = await fetch(origin + '/ping', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      if ((await res.text()) !== 'yt-remote') return;
+    } catch { return; }
+    $('stableCard').hidden = false;
+    $('stableYes').onclick = () => { location.href = `${origin}/?pin=${encodeURIComponent(pin)}`; };
+  }
+  $('stableNo').addEventListener('click', () => { store.set('stableNo', '1'); $('stableCard').hidden = true; });
+
+  // ---------- screens ----------
+  function show(name) {
+    screen = name;
+    for (const s of ['remote', 'browse', 'sleep']) $('screen-' + s).hidden = s !== name;
+    for (const b of all('nav [data-screen]')) b.classList.toggle('on', b.dataset.screen === name);
+    window.scrollTo(0, 0);
+    renderMini();
+    if (name === 'browse') openFeed(feed);
+  }
+  for (const b of all('nav [data-screen]')) b.addEventListener('click', () => show(b.dataset.screen));
+  $('timerBadge').addEventListener('click', () => show('sleep'));
+
   // ---------- rendering ----------
   const fmt = (s) => {
-    if (!isFinite(s) || s < 0) s = 0;
-    s = Math.floor(s);
+    s = isFinite(s) && s > 0 ? Math.floor(s) : 0;
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
   };
   const setFill = (el) => el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%');
+  const thumbUrl = (id, size) => `url(https://i.ytimg.com/vi/${id}/${size}.jpg)`;
 
   function render() {
-    const banner = $('banner');
     let warn = '';
-    if (!extConnected) warn = 'The laptop is not connected. Make sure Chrome is open with the YT Remote extension.';
-    else if (status && status.page === 'none') warn = 'No YouTube tab is open on the laptop. Search below to start one.';
-    else if (status && status.page === 'other') warn = 'YouTube is open, but no video is playing. Pick one below.';
-    banner.textContent = warn;
-    banner.classList.toggle('show', !!warn);
+    if (ws && !extConnected) warn = "Can't reach the browser. Check that it's open on the laptop with the YT Remote extension on.";
+    else if (status && status.page === 'none') warn = 'YouTube is closed on the laptop. Pick a video in Browse to open it.';
+    else if (status && status.page === 'other') warn = 'No video is open. Pick one in Browse.';
+    $('banner').textContent = warn;
+    $('banner').hidden = !warn;
 
-    const s = status && status.page === 'watch' ? status : null;
-    $('title').innerHTML = '';
+    const s = watching();
     $('title').textContent = s ? (s.title || 'Loading…') : 'Nothing playing';
-    if (s && s.ad) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'AD'; $('title').append(t); }
-    $('channel').textContent = s ? (s.channel || '') : 'Open a YouTube video on the laptop';
-    $('thumb').style.backgroundImage = s && s.videoId ? `url(https://i.ytimg.com/vi/${s.videoId}/mqdefault.jpg)` : '';
+    $('channel').textContent = s ? (s.ad ? 'Ad playing' : s.channel || '') : '';
+    const art = s && s.videoId ? thumbUrl(s.videoId, 'hqdefault') : '';
+    if ($('thumb').dataset.src !== art) { $('thumb').dataset.src = art; $('thumb').style.backgroundImage = art; }
 
     const playing = s && (s.state === 'playing' || s.state === 'buffering');
-    $('playIcon').innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+    for (const u of all('.playUse')) u.setAttribute('href', playing ? '#i-pause' : '#i-play');
 
-    if (s && !seeking) {
+    if (!seeking) {
       const seek = $('seek');
-      seek.disabled = s.isLive;
-      seek.value = s.duration ? Math.round(s.currentTime / s.duration * 1000) : 0;
+      seek.disabled = !s || s.isLive;
+      seek.value = s && s.duration ? Math.round(s.currentTime / s.duration * 1000) : 0;
       setFill(seek);
-      $('cur').textContent = fmt(s.currentTime);
-      $('dur').textContent = s.isLive ? 'LIVE' : fmt(s.duration);
-    } else if (!s) {
-      $('seek').value = 0; setFill($('seek'));
-      $('cur').textContent = $('dur').textContent = '0:00';
+      $('cur').textContent = fmt(s ? s.currentTime : 0);
+      $('dur').textContent = s && s.isLive ? 'Live' : fmt(s ? s.duration : 0);
     }
-
-    if (s && Date.now() > volDragUntil) {
-      $('vol').value = s.volume; setFill($('vol'));
-      $('volVal').textContent = s.muted ? 'Muted' : s.volume + '%';
-    }
-    $('muteIcon').innerHTML = s && s.muted ? ICON_MUTED : ICON_VOL;
-    $('muteBtn').classList.toggle('on', !!(s && s.muted));
     $('speedBtn').textContent = 'Speed ' + (s ? s.rate : 1) + '×';
     $('speedBtn').classList.toggle('on', !!(s && s.rate !== 1));
     $('ccBtn').classList.toggle('on', !!(s && s.captions));
     $('theaterBtn').classList.toggle('on', !!(s && s.theater));
-    $('adBtn').classList.toggle('show', !!(s && s.ad));
+    $('fullBtn').classList.toggle('on', !!(s && s.full));
+    $('adBtn').hidden = !(s && s.ad);
+    $('padTitle').textContent = s ? s.title || '' : 'Nothing playing';
+    renderVolume();
+    renderMini();
+  }
+  function renderMini() {
+    const s = watching();
+    const on = !!s && screen !== 'remote';
+    $('mini').hidden = !on;
+    document.body.classList.toggle('has-mini', on);
+    if (on) $('miniTitle').textContent = s.title || '';
   }
 
-  function renderTimer() {
-    $('timerActive').hidden = !timer;
-    $('timerSetup').hidden = !!timer;
-    if (timer) tickTimer();
-    for (const b of document.querySelectorAll('#actionSeg button')) b.classList.toggle('on', b.dataset.action === action);
+  // ---------- volume (YouTube's own, or the laptop's) ----------
+  const curVol = () => (volTarget === 'win' ? winVol : watching());
+  function renderVolume() {
+    for (const b of all('#volSeg button')) b.classList.toggle('on', b.dataset.vol === volTarget);
+    const v = curVol();
+    $('muteUse').setAttribute('href', v && v.muted ? '#i-muted' : '#i-vol');
+    $('muteBtn').classList.toggle('on', !!(v && v.muted));
+    if (Date.now() < volHold) return; // don't fight the finger
+    $('vol').value = v ? v.volume : 0;
+    setFill($('vol'));
+    $('volVal').textContent = !v ? '–' : v.muted ? 'Muted' : v.volume + '%';
   }
-  function tickTimer() {
-    if (!timer) return;
-    const left = Math.max(0, (timer.endsAt - Date.now()) / 1000);
-    const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = Math.floor(left % 60);
-    $('countdown').textContent = (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-    const what = { pause: 'then pause', monitor: 'then pause + screen off', sleep: 'then pause + sleep PC' }[timer.action];
-    $('timerSub').textContent = (timer.mode === 'end' ? 'At the end of this video, ' : '') + what + (timer.fading ? ' · fading out…' : '');
+  function setVolume(n, final) {
+    const v = curVol();
+    if (!v) { if (final) toast(volTarget === 'win' ? 'Laptop volume not available yet' : 'Nothing playing'); return; }
+    n = Math.round(clamp(n, 0, 100));
+    v.volume = n;
+    if (n > 0) v.muted = false;
+    volHold = 0; renderVolume(); volHold = Date.now() + 1500;
+    if (!final && Date.now() - lastVolSend < 100) return;
+    lastVolSend = Date.now();
+    send(volTarget === 'win' ? { type: 'winVolume', set: n } : { type: 'cmd', cmd: 'setVolume', value: n });
   }
-  setInterval(tickTimer, 1000);
+  const nudge = (d) => { buzz(); const v = curVol(); setVolume((v ? v.volume : 0) + d, true); };
+  $('volUp').addEventListener('click', () => nudge(5));
+  $('volDown').addEventListener('click', () => nudge(-5));
+  $('muteBtn').addEventListener('click', () => {
+    buzz();
+    volHold = 0;
+    send(volTarget === 'win' ? { type: 'winVolume', mute: true } : { type: 'cmd', cmd: 'mute' });
+  });
+  $('vol').addEventListener('input', () => setVolume(Number($('vol').value), false));
+  $('vol').addEventListener('change', () => setVolume(Number($('vol').value), true));
+  for (const b of all('#volSeg button')) b.addEventListener('click', () => {
+    volTarget = b.dataset.vol; store.set('volTarget', volTarget); volHold = 0; renderVolume();
+  });
 
-  function renderResults(list, kind) {
-    const box = $('results');
-    box.innerHTML = '';
-    if (!list || !list.length) {
-      box.innerHTML = `<div class="empty">${kind === 'related' ? 'No suggestions found' : 'No results'}</div>`;
-      return;
-    }
-    for (const v of list) {
-      const b = document.createElement('button');
-      b.className = 'result';
-      const th = document.createElement('div');
-      th.className = 'rthumb';
-      th.style.backgroundImage = `url(${v.thumb})`;
-      if (v.length) { const l = document.createElement('span'); l.className = 'len'; l.textContent = v.length; th.append(l); }
-      const meta = document.createElement('div');
-      const t = document.createElement('div'); t.className = 'rtitle'; t.textContent = v.title;
-      const sub = document.createElement('div'); sub.className = 'rsub'; sub.textContent = [v.channel, v.views].filter(Boolean).join(' · ');
-      meta.append(t, sub);
-      b.append(th, meta);
-      b.addEventListener('click', () => { buzz(); if (send({ type: 'load', videoId: v.videoId })) toast('Playing on laptop'); });
-      box.append(b);
-    }
-  }
-
-  // ---------- controls ----------
+  // ---------- playback ----------
   const buzz = () => { try { navigator.vibrate && navigator.vibrate(12); } catch {} };
-
+  function togglePlay() {
+    if (!send({ type: 'cmd', cmd: 'toggle' })) return null;
+    const s = watching();
+    if (!s) return null;
+    s.state = s.state === 'playing' ? 'paused' : 'playing'; // show it at once; the next status confirms
+    render();
+    return s.state;
+  }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cmd]');
     if (!b) return;
     buzz();
-    const value = b.dataset.value != null ? Number(b.dataset.value) : undefined;
-    send({ type: 'cmd', cmd: b.dataset.cmd, value });
-    if (b.dataset.cmd === 'toggle' && status && status.page === 'watch') {
-      // optimistic icon flip
-      status.state = status.state === 'playing' ? 'paused' : 'playing';
-      render();
-    }
+    if (b.dataset.cmd === 'toggle') return togglePlay();
+    send({ type: 'cmd', cmd: b.dataset.cmd, value: b.dataset.value != null ? Number(b.dataset.value) : undefined });
   });
-
   const seek = $('seek');
   seek.addEventListener('input', () => {
     seeking = true; setFill(seek);
@@ -452,81 +541,197 @@
     if (status && status.duration) send({ type: 'cmd', cmd: 'seekTo', value: seek.value / 1000 * status.duration });
     setTimeout(() => { seeking = false; }, 800);
   });
-
-  const vol = $('vol');
-  vol.addEventListener('input', () => {
-    setFill(vol);
-    volDragUntil = Date.now() + 1500;
-    $('volVal').textContent = vol.value + '%';
-    if (Date.now() - lastVolSend > 120) { lastVolSend = Date.now(); send({ type: 'cmd', cmd: 'setVolume', value: Number(vol.value) }); }
-  });
-  vol.addEventListener('change', () => {
-    volDragUntil = Date.now() + 1500;
-    send({ type: 'cmd', cmd: 'setVolume', value: Number(vol.value) });
-  });
-
   $('speedBtn').addEventListener('click', () => {
     buzz();
     const cur = status ? status.rate : 1;
-    const next = SPEEDS[(SPEEDS.indexOf(cur) + 1) % SPEEDS.length] || 1;
-    send({ type: 'cmd', cmd: 'speed', value: next });
+    send({ type: 'cmd', cmd: 'speed', value: SPEEDS[(SPEEDS.indexOf(cur) + 1) % SPEEDS.length] });
   });
 
-  // timer
-  for (const b of document.querySelectorAll('#timerSetup [data-min], #timerSetup [data-end]')) {
-    b.addEventListener('click', () => {
-      buzz();
-      send(b.dataset.end
-        ? { type: 'timer', mode: 'end', action }
-        : { type: 'timer', minutes: Number(b.dataset.min), action, fade: $('fade').checked });
-    });
+  // ---------- lists ----------
+  const icon = (id) => `<svg><use href="#${id}"/></svg>`;
+  function videoRow(v, { small, sideIcon, sideLabel, onPlay, onSide }) {
+    const row = document.createElement('div');
+    row.className = 'row' + (small ? ' small' : '');
+    const play = document.createElement('button');
+    play.className = 'play';
+    const th = document.createElement('div');
+    th.className = 'rthumb';
+    th.style.backgroundImage = thumbUrl(v.videoId, 'mqdefault');
+    if (v.length && !small) { const l = document.createElement('span'); l.className = 'len'; l.textContent = v.length; th.append(l); }
+    const meta = document.createElement('div'); meta.className = 'rmeta';
+    const t = document.createElement('div'); t.className = 'rtitle'; t.textContent = v.title;
+    const sub = document.createElement('div'); sub.className = 'rsub'; sub.textContent = [v.channel, v.views].filter(Boolean).join(' · ');
+    meta.append(t, sub);
+    play.append(th, meta);
+    play.addEventListener('click', () => { buzz(); onPlay(); });
+    const side = document.createElement('button');
+    side.className = 'side'; side.innerHTML = icon(sideIcon); side.setAttribute('aria-label', sideLabel);
+    side.addEventListener('click', () => { buzz(); onSide(side); });
+    row.append(play, side);
+    return row;
   }
-  for (const b of document.querySelectorAll('#actionSeg button')) {
-    b.addEventListener('click', () => { action = b.dataset.action; store.set('timerAction', action); renderTimer(); });
+  function playNow(v) {
+    if (send({ type: 'load', videoId: v.videoId })) toast('Playing on the laptop');
   }
-  $('fade').checked = store.get('fade') !== '0';
-  $('fade').addEventListener('change', () => store.set('fade', $('fade').checked ? '1' : '0'));
-  $('timerAdd').addEventListener('click', () => { buzz(); send({ type: 'timerAdd', minutes: 15 }); });
-  $('timerCancel').addEventListener('click', () => { buzz(); send({ type: 'timerCancel' }); });
+  function renderQueue() {
+    $('queueCard').hidden = !queue.length;
+    $('queueHead').textContent = `Queue (${queue.length})`;
+    $('queueList').replaceChildren(...queue.map((v, index) => videoRow(v, {
+      small: true, sideIcon: 'i-x', sideLabel: 'Remove from queue',
+      onPlay: () => { playNow(v); send({ type: 'queueRemove', index, videoId: v.videoId }); },
+      onSide: () => send({ type: 'queueRemove', index, videoId: v.videoId }),
+    })));
+  }
+  $('queueClear').addEventListener('click', () => { buzz(); send({ type: 'queueClear' }); });
 
-  // search / up next
+  // ---------- browse ----------
+  let feed = store.get('feed') || 'home';
+  const cache = {}; // kind -> { list, note, at, forVideo }
+  const FRESH = 10 * 60_000;
+
+  function openFeed(kind, refresh) {
+    feed = kind;
+    store.set('feed', kind);
+    for (const b of all('#feedSeg button')) b.classList.toggle('on', b.dataset.feed === kind);
+    $('searchForm').hidden = kind !== 'search';
+    const c = cache[kind];
+    if (kind === 'search') { showResults(kind, c || { list: [], note: 'Search, or paste a YouTube link' }); return; }
+    const vid = status && status.videoId;
+    if (!refresh && c && c.list.length && Date.now() - c.at < FRESH && (kind !== 'related' || c.forVideo === vid)) return showResults(kind, c);
+    $('results').innerHTML = '<div class="empty">Loading…</div>';
+    if (!send({ type: 'feed', kind })) showResults(kind, { list: [], note: 'Not connected to the laptop' });
+  }
+  function onResults(m) {
+    cache[m.kind] = {
+      list: m.results, at: Date.now(), forVideo: status && status.videoId,
+      note: m.error || (m.kind === 'search' ? 'No results. Try other words.' : 'Nothing here right now'),
+    };
+    if (m.kind === feed) showResults(m.kind, cache[m.kind]);
+  }
+  function showResults(kind, c) {
+    if (kind !== feed) return;
+    if (!c.list.length) {
+      const d = document.createElement('div'); d.className = 'empty'; d.textContent = c.note;
+      return $('results').replaceChildren(d);
+    }
+    $('results').replaceChildren(...c.list.map((v) => videoRow(v, {
+      sideIcon: 'i-plus', sideLabel: 'Add to queue',
+      onPlay: () => playNow(v),
+      onSide: (btn) => {
+        if (!send({ type: 'queueAdd', video: v })) return;
+        btn.innerHTML = icon('i-check'); btn.classList.add('done');
+        toast('Added to queue');
+        setTimeout(() => { btn.innerHTML = icon('i-plus'); btn.classList.remove('done'); }, 1500);
+      },
+    })));
+  }
+  for (const b of all('#feedSeg button')) b.addEventListener('click', () => {
+    const again = feed === b.dataset.feed; // tapping the open tab refreshes it
+    openFeed(b.dataset.feed, again);
+    if (feed === 'search') $('q').focus();
+  });
   $('searchForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const q = $('q').value.trim();
     if (!q) return;
     $('q').blur();
     $('results').innerHTML = '<div class="empty">Searching…</div>';
-    send({ type: 'search', q });
+    if (!send({ type: 'search', q })) showResults('search', { list: [], note: 'Not connected to the laptop' });
   });
-  function setTab(tab) {
-    resultsTab = tab;
-    $('tabSearch').classList.toggle('on', tab === 'search');
-    $('tabRelated').classList.toggle('on', tab === 'related');
-    $('searchForm').hidden = tab !== 'search';
-    $('results').innerHTML = `<div class="empty">${tab === 'related' ? 'Loading suggestions…' : 'Search for something to watch'}</div>`;
-    if (tab === 'related') send({ type: 'related' });
-  }
-  $('tabSearch').addEventListener('click', () => setTab('search'));
-  $('tabRelated').addEventListener('click', () => setTab('related'));
 
-  // laptop actions (with confirm)
-  let confirmCb = null;
-  function confirmAsk(text, cb) {
-    $('confirmText').textContent = text;
-    confirmCb = cb;
-    $('confirmOverlay').classList.add('show');
+  // ---------- sleep timer ----------
+  function renderTimer() {
+    $('timerActive').hidden = !timer;
+    $('timerSetup').hidden = !!timer;
+    $('timerBadge').hidden = !timer;
+    for (const b of all('#actionSeg button')) b.classList.toggle('on', b.dataset.action === action);
+    tickTimer();
   }
-  $('confirmNo').addEventListener('click', () => $('confirmOverlay').classList.remove('show'));
-  $('confirmYes').addEventListener('click', () => { $('confirmOverlay').classList.remove('show'); confirmCb && confirmCb(); });
-  $('monitorBtn').addEventListener('click', () => { buzz(); send({ type: 'os', action: 'monitor' }); });
-  $('sleepBtn').addEventListener('click', () => confirmAsk('Pause and put the laptop to sleep now?', () => send({ type: 'os', action: 'sleep' })));
+  function tickTimer() {
+    if (!timer) { $('padTimer').textContent = 'Sleep in 30'; return; }
+    const left = fmt((timer.endsAt - Date.now()) / 1000);
+    $('countdown').textContent = left;
+    $('timerBadge').textContent = left;
+    $('padTimer').textContent = left + '  +15';
+    const what = { pause: 'pause', monitor: 'pause and turn the screen off', sleep: 'pause and put the laptop to sleep' }[timer.action];
+    $('timerSub').textContent = timer.fading ? 'Fading out…' : (timer.mode === 'end' ? 'When this video ends, ' : 'Then ') + what;
+  }
+  setInterval(tickTimer, 1000);
+  const startTimer = (minutes) => send({ type: 'timer', minutes, action, fade: $('fade').checked });
+  for (const b of all('.presets button')) b.addEventListener('click', () => { buzz(); startTimer(Number(b.dataset.min)); });
+  $('timerEnd').addEventListener('click', () => { buzz(); send({ type: 'timer', mode: 'end', action }); });
+  for (const b of all('#actionSeg button')) b.addEventListener('click', () => {
+    action = b.dataset.action; store.set('timerAction', action); renderTimer();
+  });
+  $('fade').checked = store.get('fade') !== '0';
+  $('fade').addEventListener('change', () => store.set('fade', $('fade').checked ? '1' : '0'));
+  $('timerAdd').addEventListener('click', () => { buzz(); send({ type: 'timerAdd', minutes: 15 }); });
+  $('timerCancel').addEventListener('click', () => { buzz(); send({ type: 'timerCancel' }); });
 
-  // dim
+  $('monitorBtn').addEventListener('click', () => { buzz(); if (send({ type: 'os', action: 'monitor' })) toast('Turning the screen off'); });
+  $('sleepBtn').addEventListener('click', () => { $('confirmOverlay').hidden = false; });
+  $('confirmNo').addEventListener('click', () => { $('confirmOverlay').hidden = true; });
+  $('confirmYes').addEventListener('click', () => { $('confirmOverlay').hidden = true; send({ type: 'os', action: 'sleep' }); });
+
+  // ---------- touchpad ----------
+  const pad = $('padArea');
+  let g = null; // current gesture
+  let padMsgTimer = null;
+  function padSay(text, keep) {
+    $('padBig').textContent = text;
+    clearTimeout(padMsgTimer);
+    if (!keep) padMsgTimer = setTimeout(() => { $('padBig').textContent = ''; }, 1000);
+  }
+  $('padOpen').addEventListener('click', () => {
+    $('pad').hidden = false;
+    history.pushState({ pad: true }, ''); // so the phone's back button closes it
+  });
+  $('padClose').addEventListener('click', () => history.back());
+  window.addEventListener('popstate', () => { $('pad').hidden = true; });
+  $('padTimer').addEventListener('click', () => { buzz(); timer ? send({ type: 'timerAdd', minutes: 15 }) : startTimer(30); });
+
+  pad.addEventListener('pointerdown', (e) => {
+    if (g) return;
+    try { pad.setPointerCapture(e.pointerId); } catch {}
+    const v = curVol();
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: null, vol: v ? v.volume : 0, skip: 0 };
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.axis) {
+      if (Math.hypot(dx, dy) < 14) return;
+      g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (g.axis === 'y') {
+      const n = Math.round(clamp(g.vol - dy / 5, 0, 100));
+      if (n !== g.now) { g.now = n; setVolume(n, false); padSay(n + '%', true); }
+    } else {
+      // steps of 5 s, about 2.5 minutes for a full-width swipe
+      g.skip = Math.round(dx / 12) * 5;
+      padSay((g.skip > 0 ? '+' : g.skip < 0 ? '−' : '') + fmt(Math.abs(g.skip)), true);
+    }
+  });
+  function endGesture(e, cancelled) {
+    if (!g || e.pointerId !== g.id) return;
+    const done = g;
+    g = null;
+    if (done.axis === 'y') { if (done.now != null) setVolume(done.now, true); padSay($('padBig').textContent); return; }
+    if (cancelled) return padSay('');
+    buzz();
+    if (done.axis === 'x') {
+      if (done.skip) send({ type: 'cmd', cmd: 'seekBy', value: done.skip });
+      return padSay($('padBig').textContent);
+    }
+    const state = togglePlay();
+    if (state) padSay(state === 'playing' ? 'Play' : 'Pause');
+  }
+  pad.addEventListener('pointerup', (e) => endGesture(e, false));
+  pad.addEventListener('pointercancel', (e) => endGesture(e, true));
+
+  // ---------- dim + toast ----------
   const applyDim = () => document.body.classList.toggle('dim', store.get('dim') === '1');
   $('dimBtn').addEventListener('click', () => { store.set('dim', store.get('dim') === '1' ? '0' : '1'); applyDim(); });
-  applyDim();
-
-  // toast
   let toastTimer = null;
   function toast(text) {
     const t = $('toast');
@@ -536,8 +741,10 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
   }
 
+  applyDim();
   render();
   renderTimer();
+  show('remote');
   connect();
 })();
 </script>

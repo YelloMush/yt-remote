@@ -1,19 +1,19 @@
 // yt-remote server
 // - Serves the phone remote page (../remote) on http://<laptop-ip>:8787
 // - Relays commands phone <-> Chrome extension over WebSockets
-// - Runs the sleep timer and Windows actions (monitor off / sleep)
+// - Runs the sleep timer, the play queue and Windows actions (volume / monitor off / sleep)
 
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const crypto = require('crypto');
-const { execFile } = require('child_process');
 const { WebSocketServer } = require('ws');
-const qrcode = require('qrcode-terminal');
+const { monitorOff, sleepPC, SystemVolume } = require('./windows');
+const { extractVideoId, collectVideos, relatedVideos, ytSearch, ytRelated } = require('./youtube');
+const { pairInfo, printPairInfo, qrMatrix, stableOrigin } = require('./lan');
 
 const PORT = Number(process.env.PORT) || 8787;
-const CONFIG_PATH = path.join(__dirname, 'config.json');
+const CONFIG_PATH = process.env.YT_REMOTE_CONFIG || path.join(__dirname, 'config.json');
 const PUBLIC_DIR = path.join(__dirname, '..', 'remote');
 
 // ---------- config / PIN ----------
@@ -57,6 +57,11 @@ const STATIC = {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/ping') {
+    // lets the phone page test whether the permanent address works before offering it
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
+    return res.end('yt-remote');
+  }
   const entry = STATIC[url.pathname];
   if (!entry || req.method !== 'GET') {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -98,7 +103,61 @@ function sendExt(msg, replyTo) {
 
 // Ask the extension to stream status only when someone needs it
 function updateWatch() {
-  sendExt({ type: 'watch', on: remotes.size > 0 || !!timer });
+  sendExt({ type: 'watch', on: remotes.size > 0 || !!timer || queue.length > 0 });
+}
+
+// Load a YouTube page through the logged-in browser, so the lists are the user's own
+const pageRequests = new Map(); // id -> { resolve, reject, handle }
+let nextPageId = 1;
+function requestPage(page) {
+  return new Promise((resolve, reject) => {
+    const id = nextPageId++;
+    if (!sendExt({ type: 'page', id, path: page })) return reject(new Error('Laptop not connected'));
+    const handle = setTimeout(() => { pageRequests.delete(id); reject(new Error('YouTube took too long')); }, 15_000);
+    pageRequests.set(id, { resolve, reject, handle });
+  });
+}
+function onPage(msg) {
+  const r = pageRequests.get(msg.id);
+  if (!r) return;
+  pageRequests.delete(msg.id);
+  clearTimeout(r.handle);
+  try { r.resolve(JSON.parse(msg.json)); } catch { r.reject(new Error(msg.error || 'Unreadable page')); }
+}
+
+// ---------- system volume ----------
+const winVolume = new SystemVolume((v) => broadcast({ type: 'winVolume', ...v }));
+
+// ---------- play queue ----------
+let queue = [];          // [{ videoId, title, channel, length }]
+let lastAdvance = 0;
+let holdVideoId = null;  // the sleep timer stopped here: don't let the queue carry on
+
+function setQueue(next) {
+  queue = next;
+  broadcast({ type: 'queue', queue });
+  updateWatch();
+}
+function loadVideo(videoId, ws) {
+  holdVideoId = null;
+  return sendExt({ type: 'load', videoId }, ws);
+}
+function playNextQueued(ws) {
+  if (!queue.length || !loadVideo(queue[0].videoId, ws)) return false;
+  lastAdvance = Date.now();
+  setQueue(queue.slice(1));
+  return true;
+}
+// When the current video finishes, start the next queued one instead of YouTube's autoplay pick
+function onStatusForQueue(s) {
+  if (!queue.length || !s || s.page !== 'watch' || s.ad || s.isLive || !s.duration) return;
+  if (s.videoId === holdVideoId || Date.now() - lastAdvance < 5000) return;
+  if (s.ended || (s.state === 'playing' && s.duration - s.currentTime < 1.2 * (s.rate || 1))) playNextQueued();
+}
+function queueItem(v) {
+  if (!v || !/^[\w-]{11}$/.test(v.videoId || '')) return null;
+  const text = (t) => String(t || '').slice(0, 200);
+  return { videoId: v.videoId, title: text(v.title), channel: text(v.channel), length: text(v.length) };
 }
 
 server.on('upgrade', (req, socket, head) => {
@@ -150,6 +209,12 @@ function onExt(ws) {
       lastStatus = msg.status;
       broadcast({ type: 'status', status: lastStatus });
       onStatusForTimer(lastStatus);
+      onStatusForQueue(lastStatus);
+    } else if (msg.type === 'page') {
+      onPage(msg);
+    } else if (msg.type === 'pair') {
+      const info = pairInfo(PORT, config.pin);
+      send(ws, { type: 'pair', ...info, matrix: qrMatrix(info.url) });
     } else if (msg.type === 'toast') {
       broadcast({ type: 'toast', text: String(msg.text).slice(0, 200) });
     }
@@ -165,7 +230,7 @@ function onExt(ws) {
 
 const ALLOWED_CMDS = new Set([
   'toggle', 'play', 'pause', 'seekBy', 'seekTo', 'setVolume', 'volumeBy', 'mute',
-  'next', 'prev', 'speed', 'captions', 'theater', 'skipAd',
+  'next', 'prev', 'speed', 'captions', 'theater', 'skipAd', 'fullscreen',
 ]);
 
 function onRemote(ws) {
@@ -176,18 +241,24 @@ function onRemote(ws) {
   send(ws, { type: 'ext', connected: !!ext });
   if (lastStatus) send(ws, { type: 'status', status: lastStatus });
   send(ws, { type: 'timer', timer: timerPublic() });
+  send(ws, { type: 'queue', queue });
+  send(ws, { type: 'stable', origin: stableOrigin(PORT) });
+  if (winVolume.last) send(ws, { type: 'winVolume', ...winVolume.last });
+  winVolume.start();
   updateWatch();
 
   ws.on('message', async (raw) => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     switch (msg.type) {
       case 'cmd':
+        if (msg.cmd === 'next' && queue.length) { playNextQueued(ws); break; }
+        if (msg.cmd === 'toggle' || msg.cmd === 'play') holdVideoId = null;
         if (ALLOWED_CMDS.has(msg.cmd)) {
           sendExt({ type: 'cmd', cmd: msg.cmd, value: typeof msg.value === 'number' ? msg.value : undefined }, ws);
         }
         break;
       case 'load':
-        if (/^[\w-]{11}$/.test(msg.videoId || '')) sendExt({ type: 'load', videoId: msg.videoId }, ws);
+        if (/^[\w-]{11}$/.test(msg.videoId || '')) loadVideo(msg.videoId, ws);
         else toast(ws, 'Not a valid video');
         break;
       case 'search':
@@ -195,22 +266,34 @@ function onRemote(ws) {
           const q = String(msg.q || '').trim().slice(0, 200);
           if (!q) break;
           const id = extractVideoId(q);
-          if (id) { sendExt({ type: 'load', videoId: id }, ws); break; }
+          if (id) { loadVideo(id, ws); send(ws, { type: 'loaded' }); break; }
           send(ws, { type: 'results', kind: 'search', results: await ytSearch(q) });
         } catch (e) {
           console.error('[search]', e.message);
-          toast(ws, 'Search failed');
+          send(ws, { type: 'results', kind: 'search', results: [], error: 'Search failed. Try again.' });
         }
         break;
-      case 'related':
-        try {
-          const vid = lastStatus && lastStatus.videoId;
-          if (!vid) { toast(ws, 'Nothing playing'); break; }
-          send(ws, { type: 'results', kind: 'related', results: await ytRelated(vid) });
-        } catch (e) {
-          console.error('[related]', e.message);
-          toast(ws, 'Could not load Up next');
-        }
+      case 'feed':
+        await sendFeed(ws, msg.kind);
+        break;
+      case 'queueAdd': {
+        const item = queueItem(msg.video);
+        if (!item) break;
+        if (queue.length >= 50) { toast(ws, 'The queue is full'); break; }
+        setQueue(msg.first ? [item, ...queue] : [...queue, item]);
+        break;
+      }
+      case 'queueRemove':
+        // videoId is checked too, in case the queue moved on since the phone last drew it
+        if (queue[msg.index] && queue[msg.index].videoId === msg.videoId) setQueue(queue.filter((_, i) => i !== msg.index));
+        break;
+      case 'queueClear':
+        setQueue([]);
+        break;
+      case 'winVolume':
+        if (msg.mute) winVolume.mute();
+        else if (Number.isFinite(msg.set)) winVolume.set(msg.set);
+        else if (Number.isFinite(msg.by)) winVolume.by(msg.by);
         break;
       case 'timer':
         startTimer(msg, ws);
@@ -227,7 +310,31 @@ function onRemote(ws) {
         break;
     }
   });
-  ws.on('close', () => { remotes.delete(ws); updateWatch(); });
+  ws.on('close', () => {
+    remotes.delete(ws);
+    if (!remotes.size) winVolume.stopSoon();
+    updateWatch();
+  });
+}
+
+const FEEDS = { home: '/', subs: '/feed/subscriptions' };
+async function sendFeed(ws, kind) {
+  const reply = (results, error) => send(ws, { type: 'results', kind, results, error });
+  try {
+    if (kind === 'related') {
+      const vid = lastStatus && lastStatus.videoId;
+      if (!vid) return reply([], 'Play something first, then suggestions show up here.');
+      let results = [];
+      try { results = relatedVideos(await requestPage('/watch?v=' + vid), vid); } catch { /* use the anonymous page */ }
+      return reply(results.length ? results : await ytRelated(vid));
+    }
+    if (!Object.hasOwn(FEEDS, kind)) return;
+    const results = collectVideos(await requestPage(FEEDS[kind]), 40);
+    reply(results, results.length ? undefined : 'Nothing here. Is YouTube signed in on the laptop?');
+  } catch (e) {
+    console.error('[feed]', kind, e.message);
+    reply([], e.message);
+  }
 }
 
 // heartbeat: drop dead sockets (phone went to sleep etc.)
@@ -246,7 +353,7 @@ const FADE_MS = 60_000;
 
 function timerPublic() {
   if (!timer) return null;
-  return { mode: timer.mode, endsAt: timer.endsAt, action: timer.action, fade: timer.fade, fading: !!timer.fadeFrom };
+  return { mode: timer.mode, endsAt: timer.endsAt, left: Math.max(timer.endsAt - Date.now(), 0), action: timer.action, fade: timer.fade, fading: !!timer.fadeFrom };
 }
 function clearTimerHandles() {
   if (!timer) return;
@@ -346,6 +453,7 @@ function fireTimer() {
   const t = timer;
   clearTimerHandles();
   timer = null;
+  holdVideoId = lastStatus && lastStatus.videoId;
   console.log(`[timer] fired (${t.action})`);
   sendExt({ type: 'cmd', cmd: 'pause' });
   // restore the volume after pausing so tomorrow isn't silent
@@ -357,131 +465,12 @@ function fireTimer() {
   if (t.action === 'sleep') setTimeout(sleepPC, 3000);
 }
 
-// ---------- Windows actions ----------
-function runPowerShell(script) {
-  if (process.platform !== 'win32') return console.log('[os] skipped (not Windows)');
-  const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true },
-    (err) => { if (err) console.error('[os]', err.message); });
-}
-function monitorOff() {
-  console.log('[os] monitor off');
-  runPowerShell(`
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices;
-public static class Mon { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
-[Mon]::PostMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr]2) | Out-Null`);
-}
-function sleepPC() {
-  console.log('[os] sleep');
-  runPowerShell(`
-Add-Type -AssemblyName System.Windows.Forms
-[System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $false, $false) | Out-Null`);
-}
-
-// ---------- YouTube search / related (no API key) ----------
-const YT_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-  'Accept-Language': 'en-US,en;q=0.9',
-  'Cookie': 'SOCS=CAI; CONSENT=YES+1',
-};
-
-function extractVideoId(text) {
-  const m = text.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/);
-  return m ? m[1] : null;
-}
-
-async function fetchInitialData(url) {
-  const res = await fetch(url, { headers: YT_HEADERS });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const html = await res.text();
-  const m = html.match(/var ytInitialData\s*=\s*(\{.*?\});\s*<\/script>/s);
-  if (!m) throw new Error('ytInitialData not found');
-  return JSON.parse(m[1]);
-}
-
-function textOf(t) {
-  if (!t) return '';
-  if (typeof t === 'string') return t;
-  if (t.simpleText) return t.simpleText;
-  if (t.runs) return t.runs.map((r) => r.text).join('');
-  if (t.content) return t.content;
-  return '';
-}
-
-function collectVideos(data, limit) {
-  const out = [];
-  const seen = new Set();
-  const add = (v) => {
-    if (!v.videoId || seen.has(v.videoId) || out.length >= limit) return;
-    seen.add(v.videoId);
-    v.thumb = `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`;
-    out.push(v);
-  };
-  (function walk(node) {
-    if (!node || typeof node !== 'object' || out.length >= limit) return;
-    if (Array.isArray(node)) { for (const n of node) walk(n); return; }
-    const r = node.videoRenderer || node.compactVideoRenderer;
-    if (r && r.videoId) {
-      add({
-        videoId: r.videoId,
-        title: textOf(r.title),
-        channel: textOf(r.ownerText || r.longBylineText || r.shortBylineText),
-        length: textOf(r.lengthText) || 'LIVE',
-        views: textOf(r.shortViewCountText || r.viewCountText),
-      });
-      return;
-    }
-    const l = node.lockupViewModel;
-    if (l && l.contentId && (l.contentType || '').includes('VIDEO')) {
-      const meta = l.metadata && l.metadata.lockupMetadataViewModel;
-      const rows = meta?.metadata?.contentMetadataViewModel?.metadataRows || [];
-      const parts = rows.flatMap((row) => (row.metadataParts || []).map((p) => textOf(p.text)));
-      let length = '';
-      (function findBadge(n) {
-        if (!n || typeof n !== 'object' || length) return;
-        if (n.thumbnailBadgeViewModel) { length = n.thumbnailBadgeViewModel.text || ''; return; }
-        for (const k in n) findBadge(n[k]);
-      })(l.contentImage);
-      add({ videoId: l.contentId, title: textOf(meta?.title), channel: parts[0] || '', length, views: parts[1] || '' });
-      return;
-    }
-    for (const k in node) walk(node[k]);
-  })(data);
-  return out;
-}
-
-async function ytSearch(q) {
-  // sp=EgIQAQ%3D%3D -> filter: videos only
-  const data = await fetchInitialData('https://www.youtube.com/results?sp=EgIQAQ%253D%253D&search_query=' + encodeURIComponent(q));
-  return collectVideos(data.contents || data, 20);
-}
-
-async function ytRelated(videoId) {
-  const data = await fetchInitialData('https://www.youtube.com/watch?v=' + videoId);
-  const secondary = data?.contents?.twoColumnWatchNextResults?.secondaryResults || data;
-  return collectVideos(secondary, 20).filter((v) => v.videoId !== videoId);
-}
-
 // ---------- start ----------
-function lanAddresses() {
-  const skip = /vethernet|virtualbox|vmware|wsl|hyper-v|docker|loopback|bluetooth/i;
-  const list = [];
-  for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
-    if (skip.test(name)) continue;
-    for (const a of addrs || []) if (a.family === 'IPv4' && !a.internal) list.push(a.address);
-  }
-  // prefer typical home-LAN ranges
-  return list.sort((a, b) => (/^192\.168\./.test(b) - /^192\.168\./.test(a)));
-}
-
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? '\n  yt-remote is already running. Use show-qr.cmd to see the QR code.\n' : e);
+  process.exit(1);
+});
 server.listen(PORT, '0.0.0.0', () => {
-  const ips = lanAddresses();
-  const main = ips[0] || 'localhost';
-  const url = `http://${main}:${PORT}/?pin=${config.pin}`;
   console.log('\n  yt-remote is running\n');
-  console.log(`  Phone URL : ${url}`);
-  for (const ip of ips.slice(1)) console.log(`  (or)      : http://${ip}:${PORT}/?pin=${config.pin}`);
-  console.log(`  PIN       : ${config.pin}\n`);
-  console.log('  Scan with your phone camera (same Wi-Fi):\n');
-  qrcode.generate(url, { small: true });
+  printPairInfo(PORT, config.pin);
 });

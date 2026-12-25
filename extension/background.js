@@ -52,9 +52,21 @@ connect();
 // ---------- popup ----------
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg && msg.q === 'state') {
-    reply({ connected: !!(ws && ws.readyState === WebSocket.OPEN), server: SERVER_URL });
+    const connected = !!(ws && ws.readyState === WebSocket.OPEN);
+    if (!connected) { reply({ connected }); return; }
+    // ask the server for the pairing link + QR code
+    pairWaiters.push(reply);
+    send({ type: 'pair' });
+    setTimeout(() => answerPair(null), 2000);
+    return true; // reply comes later
   }
+  if (msg && msg.q === 'exitFull') setFull(false).then(pushStatus);
 });
+let pairWaiters = [];
+function answerPair(pair) {
+  for (const reply of pairWaiters) reply({ connected: true, pair });
+  pairWaiters = [];
+}
 
 // ---------- finding the YouTube tab ----------
 async function findTab() {
@@ -87,18 +99,149 @@ async function runInTab(cmd, value) {
 async function handle(msg) {
   if (msg.type === 'watch') {
     setWatching(!!msg.on);
+  } else if (msg.type === 'pair') {
+    answerPair(msg);
+  } else if (msg.type === 'page') {
+    await sendPage(msg);
+  } else if (msg.type === 'cmd' && msg.cmd === 'fullscreen') {
+    await toggleFull();
+    setTimeout(pushStatus, 150);
   } else if (msg.type === 'cmd') {
     const res = await runInTab(msg.cmd, msg.value);
     if (res && res.toast) send({ type: 'toast', text: res.toast });
     if (res && res.page === 'none') send({ type: 'toast', text: 'No YouTube tab open on the laptop' });
     setTimeout(pushStatus, 150);
   } else if (msg.type === 'load') {
-    const url = `https://www.youtube.com/watch?v=${encodeURIComponent(msg.videoId)}`;
-    const tab = await findTab();
-    if (tab) await chrome.tabs.update(tab.id, { url });
-    else lastTabId = (await chrome.tabs.create({ url })).id;
+    await loadVideo(msg.videoId);
+    setTimeout(pushStatus, 150);
   }
 }
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Switch video the way YouTube's own links do (no page reload, keeps fullscreen).
+// If that doesn't take, fall back to a normal page load.
+let loadSeq = 0;
+async function loadVideo(videoId) {
+  const seq = ++loadSeq;
+  const url = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+  const tab = await findTab();
+  if (!tab) {
+    lastTabId = (await chrome.tabs.create({ url })).id;
+    return;
+  }
+  const res = await runInTab('load', videoId);
+  if (res && res.ok) {
+    for (let i = 0; i < 20; i++) {
+      await wait(300);
+      if (seq !== loadSeq) return; // a newer pick replaced this one
+      const now = await runInTab('status');
+      // the address changes first; the player can take a few seconds more on slow internet
+      if (now && (now.urlId === videoId || now.videoId === videoId)) return;
+    }
+  }
+  await chrome.tabs.update(tab.id, { url });
+}
+
+// ---------- the user's own lists (home, subscriptions, up next) ----------
+const PAGE_OK = /^\/(feed\/subscriptions|watch\?v=[\w-]{11})?$/;
+async function sendPage({ id, path }) {
+  try {
+    if (!PAGE_OK.test(path)) throw new Error('Page not allowed');
+    const res = await fetch('https://www.youtube.com' + path, { credentials: 'include' });
+    const html = await res.text();
+    const m = html.match(/var ytInitialData\s*=\s*(\{.*?\});\s*<\/script>/s);
+    if (!m) throw new Error("Couldn't read YouTube's page");
+    send({ type: 'page', id, json: m[1] });
+  } catch (e) {
+    send({ type: 'page', id, error: String(e.message || e) });
+  }
+}
+
+// ---------- fullscreen ----------
+// Browsers only allow real video fullscreen after a click on the laptop itself, so instead:
+// make the browser window fullscreen (like F11) and stretch the player over the whole page.
+const FULL_CSS = `
+  html.yt-remote-full, html.yt-remote-full body { overflow: hidden !important; }
+  html.yt-remote-full ytd-app { --ytd-masthead-height: 0px !important; }
+  html.yt-remote-full #masthead-container, html.yt-remote-full #secondary,
+  html.yt-remote-full #below, html.yt-remote-full #guide { visibility: hidden !important; }
+  html.yt-remote-full #movie_player {
+    position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+    z-index: 2147483647 !important; background: #000 !important; border-radius: 0 !important;
+  }
+  html.yt-remote-full #movie_player .html5-video-container { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+  html.yt-remote-full #movie_player video {
+    position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; object-fit: contain !important;
+  }`;
+let full = null; // { tabId, windowId, prevState }
+
+async function toggleFull() {
+  const tab = await findTab();
+  if (!tab) return send({ type: 'toast', text: 'No YouTube tab open on the laptop' });
+  const st = await runInTab('status');
+  if (st && st.nativeFull) await runInTab('exitNativeFull');
+  else if (full || (st && st.full)) await setFull(false);
+  else if (!st || st.page !== 'watch') send({ type: 'toast', text: 'Play a video first' });
+  else await setFull(true, tab);
+}
+async function setFull(on, tab) {
+  if (on) {
+    const win = await chrome.windows.get(tab.windowId);
+    full = { tabId: tab.id, windowId: win.id, prevState: win.state === 'fullscreen' ? 'maximized' : win.state };
+    await chrome.tabs.update(tab.id, { active: true });
+    await applyFullPage(tab.id);
+    await chrome.windows.update(win.id, { state: 'fullscreen', focused: true });
+    return;
+  }
+  const target = full || {};
+  full = null;
+  const tabId = target.tabId ?? (await findTab())?.id;
+  if (tabId == null) return;
+  await runInTab('clearFull');
+  const windowId = target.windowId ?? (await chrome.tabs.get(tabId)).windowId;
+  const win = await chrome.windows.get(windowId).catch(() => null);
+  if (win && win.state === 'fullscreen') {
+    const state = target.prevState && target.prevState !== 'minimized' ? target.prevState : 'maximized';
+    await chrome.windows.update(windowId, { state });
+  }
+}
+async function applyFullPage(tabId) {
+  await chrome.scripting.insertCSS({ target: { tabId }, css: FULL_CSS });
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => {
+      document.documentElement.classList.add('yt-remote-full');
+      window.dispatchEvent(new Event('resize'));
+      if (window.ytRemoteEsc) return;
+      window.ytRemoteEsc = true;
+      // Esc on the laptop leaves fullscreen too
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.documentElement.classList.contains('yt-remote-full')) {
+          chrome.runtime.sendMessage({ q: 'exitFull' });
+        }
+      }, true);
+    },
+  });
+}
+// F11 on the laptop leaves it as well
+chrome.windows.onBoundsChanged.addListener(async (win) => {
+  if (!full || win.id !== full.windowId || win.state === 'fullscreen') return;
+  await wait(500); // ignore the moment while the window is still switching into fullscreen
+  const now = await chrome.windows.get(win.id).catch(() => null);
+  if (full && now && now.state !== 'fullscreen') await setFull(false);
+});
+// a full page load drops the stretched player: put it back
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  // once as soon as the new page starts, and again when it's done
+  if (full && tabId === full.tabId && info.status) applyFullPage(tabId).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (!full || tabId !== full.tabId) return;
+  const { windowId, prevState } = full;
+  full = null;
+  chrome.windows.update(windowId, { state: prevState }).catch(() => {});
+});
 
 function setWatching(on) {
   watching = on;
@@ -120,6 +263,34 @@ async function pushStatusLoop() {
 function ytPlayer(cmd, value) {
   const p = document.getElementById('movie_player');
   const onWatch = location.pathname === '/watch';
+  const root = document.documentElement;
+  if (cmd === 'load') {
+    const app = document.querySelector('ytd-app');
+    if (!app) return { ok: false };
+    // stop YouTube's autoplay countdown, or it could jump to its own pick right after
+    const cancel = document.querySelector('.ytp-autonav-endscreen-upnext-cancel-button');
+    if (cancel && cancel.offsetParent) cancel.click();
+    app.dispatchEvent(new CustomEvent('yt-navigate', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        endpoint: {
+          commandMetadata: { webCommandMetadata: { url: '/watch?v=' + value, webPageType: 'WEB_PAGE_TYPE_WATCH', rootVe: 3832 } },
+          watchEndpoint: { videoId: value },
+        },
+      },
+    }));
+    return { ok: true };
+  }
+  if (cmd === 'clearFull') {
+    root.classList.remove('yt-remote-full');
+    window.dispatchEvent(new Event('resize'));
+    return { ok: true };
+  }
+  if (cmd === 'exitNativeFull') {
+    if (document.fullscreenElement) document.exitFullscreen();
+    return { ok: true };
+  }
   if (!p || typeof p.getPlayerState !== 'function' || !onWatch) {
     return cmd === 'status'
       ? { page: onWatch ? 'loading' : 'other' }
@@ -152,6 +323,9 @@ function ytPlayer(cmd, value) {
         ad: p.classList.contains('ad-showing'),
         captions: !!document.querySelector('.ytp-subtitles-button[aria-pressed="true"]'),
         theater: !!document.querySelector('ytd-watch-flexy[theater], .ytp-size-button[aria-label^="Default"]'),
+        urlId: new URLSearchParams(location.search).get('v'),
+        nativeFull: !!document.fullscreenElement,
+        full: !!document.fullscreenElement || root.classList.contains('yt-remote-full'),
       };
     }
     case 'toggle': state === 1 || state === 3 ? p.pauseVideo() : p.playVideo(); break;
