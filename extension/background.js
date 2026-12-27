@@ -2,35 +2,45 @@
 const SERVER_URL = 'ws://127.0.0.1:8787/ext';
 
 let ws = null;
-let watching = false;      // server wants live status updates
+let busy = false;          // the server is already working with another browser
+let watchEvery = 0;        // how often the server wants the status (ms), 0 = not now
 let statusLoop = null;
 let reconnectTimer = null;
 let lastTabId = null;
 
 // ---------- connection ----------
-function connect() {
+// "take" replaces another browser that's connected. Without it, this one waits its turn.
+function connect(take) {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   try {
-    ws = new WebSocket(SERVER_URL);
+    ws = new WebSocket(SERVER_URL + (take === true ? '?take' : ''));
   } catch {
     return scheduleReconnect();
   }
-  ws.onopen = () => setBadge(true);
+  const mine = ws;
   ws.onmessage = (e) => {
+    if (ws !== mine) return;
+    // the server says something right away, unless it's about to turn this browser away
+    if (busy || !greeted) { busy = false; greeted = true; setBadge(true); tellPopup(); }
     let msg; try { msg = JSON.parse(e.data); } catch { return; }
     handle(msg).catch((err) => console.warn('[yt-remote]', err));
   };
-  ws.onclose = () => {
+  ws.onclose = (e) => {
+    if (ws !== mine) return;
     ws = null;
+    greeted = false;
+    busy = e.code === 4000;
     setBadge(false);
-    setWatching(false);
+    setWatching(0);
+    tellPopup();
     scheduleReconnect();
   };
   ws.onerror = () => { /* onclose follows */ };
 }
+let greeted = false;
 function scheduleReconnect() {
   clearTimeout(reconnectTimer);
-  reconnectTimer = setTimeout(connect, 3000);
+  reconnectTimer = setTimeout(connect, busy ? 20_000 : 3000);
 }
 function send(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
@@ -44,29 +54,35 @@ function setBadge(on) {
 // and the alarm revives it and reconnects if Chrome stopped it anyway.
 setInterval(() => send({ type: 'ping' }), 20_000);
 chrome.alarms.create('yt-remote-keepalive', { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener(connect);
-chrome.runtime.onStartup.addListener(connect);
-chrome.runtime.onInstalled.addListener(connect);
+chrome.alarms.onAlarm.addListener(() => connect());
+chrome.runtime.onStartup.addListener(() => connect());
+chrome.runtime.onInstalled.addListener(() => connect());
 connect();
 
 // ---------- popup ----------
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg && msg.q === 'state') {
-    const connected = !!(ws && ws.readyState === WebSocket.OPEN);
-    if (!connected) { reply({ connected }); return; }
-    // ask the server for the pairing link + QR code
-    pairWaiters.push(reply);
-    send({ type: 'pair' });
-    setTimeout(() => answerPair(null), 2000);
-    return true; // reply comes later
-  }
+// The popup keeps a line open while it's showing, and passes its buttons on to the server.
+const popups = new Set();
+const FROM_POPUP = ['pair', 'devices', 'forget', 'forgetAll'];
+chrome.runtime.onConnect.addListener((port) => {
+  popups.add(port);
+  port.onDisconnect.addListener(() => popups.delete(port));
+  port.onMessage.addListener((msg) => {
+    if (msg.type === 'take') { clearTimeout(reconnectTimer); connect(true); }
+    else if (FROM_POPUP.includes(msg.type)) send(msg);
+  });
+  connect();
+  tellPopup();
+  send({ type: 'devices' });
+});
+function tellPopup(msg) {
+  const connected = greeted && !!ws && ws.readyState === WebSocket.OPEN;
+  for (const p of popups) p.postMessage(msg || { type: 'state', connected, busy });
+}
+
+// Esc in the page leaves fullscreen
+chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.q === 'exitFull') setFull(false).then(pushStatus);
 });
-let pairWaiters = [];
-function answerPair(pair) {
-  for (const reply of pairWaiters) reply({ connected: true, pair });
-  pairWaiters = [];
-}
 
 // ---------- finding the YouTube tab ----------
 async function findTab() {
@@ -98,9 +114,9 @@ async function runInTab(cmd, value) {
 // ---------- messages from server ----------
 async function handle(msg) {
   if (msg.type === 'watch') {
-    setWatching(!!msg.on);
-  } else if (msg.type === 'pair') {
-    answerPair(msg);
+    setWatching(msg.on ? msg.every || 1000 : 0);
+  } else if (msg.type === 'pair' || msg.type === 'devices' || msg.type === 'paired') {
+    tellPopup(msg);
   } else if (msg.type === 'page') {
     await sendPage(msg);
   } else if (msg.type === 'cmd' && msg.cmd === 'fullscreen') {
@@ -243,19 +259,20 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   chrome.windows.update(windowId, { state: prevState }).catch(() => {});
 });
 
-function setWatching(on) {
-  watching = on;
+function setWatching(every) {
+  watchEvery = every;
   clearTimeout(statusLoop);
-  if (on) pushStatusLoop();
+  if (every) pushStatusLoop();
 }
 async function pushStatus() {
   const status = await runInTab('status');
   send({ type: 'status', status: status || { page: 'loading' } });
 }
+let round = 0;
 async function pushStatusLoop() {
-  if (!watching) return;
+  const mine = ++round; // a newer loop replaces this one
   await pushStatus();
-  if (watching) statusLoop = setTimeout(pushStatusLoop, 1000);
+  if (watchEvery && mine === round) statusLoop = setTimeout(pushStatusLoop, watchEvery);
 }
 
 // ---------- runs INSIDE the YouTube page (main world) ----------

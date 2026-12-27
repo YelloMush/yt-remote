@@ -1,6 +1,5 @@
 package io.github.yellomush.ytremote
 
-import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,14 +18,17 @@ object Discovery {
     private const val PORT = 8787
     private const val QUESTION = "yt-remote?"
 
-    /** Listens for 2 seconds, then reports on the main thread. */
-    fun find(@Suppress("UNUSED_PARAMETER") context: Context, lastHost: String?, done: (List<Laptop>) -> Unit) {
+    /**
+     * Listens for 2 seconds, then reports on the main thread. A laptop answers a phone it knows by its [device]
+     * id. It answers other phones only while it shows a PIN.
+     */
+    fun find(lastHost: String?, device: String?, done: (List<Laptop>) -> Unit) {
         thread(name = "discovery") {
             val found = LinkedHashMap<String, Laptop>()
             try {
                 DatagramSocket().use { socket ->
                     socket.broadcast = true
-                    val question = QUESTION.toByteArray()
+                    val question = (if (device == null) QUESTION else "$QUESTION $device").toByteArray()
                     for (target in targets(lastHost)) {
                         try { socket.send(DatagramPacket(question, question.size, target, PORT)) } catch (_: Exception) { }
                     }

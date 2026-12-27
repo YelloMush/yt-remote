@@ -400,15 +400,140 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch {} },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
-  const qs = new URLSearchParams(location.search);
-  let pin = qs.get('pin') || store.get('pin');
-  if (qs.get('pin')) {
-    store.set('pin', pin);
-    history.replaceState(null, '', location.pathname); // keep the PIN out of the visible URL
+  // >>> secure pairing
+  // The phone's half of server/pairing.js. Browsers only offer their own crypto on https pages, and a laptop
+  // at home has no https, so the few standard pieces needed (SHA-256, HMAC, ECDH on P-256) are here.
+  const secure = (() => {
+    const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const bytes = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
+    const text = (t) => new TextEncoder().encode(t);
+    const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+
+    const primes = [];
+    for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+    const frac = (x) => ((x - Math.floor(x)) * 2 ** 32) | 0;
+    const START = primes.slice(0, 8).map((p) => frac(Math.sqrt(p))), K = primes.map((p) => frac(Math.cbrt(p)));
+    function sha256(data) {
+      const size = (data.length + 72) >> 6 << 6, padded = new Uint8Array(size), view = new DataView(padded.buffer);
+      padded.set(data);
+      padded[data.length] = 128;
+      view.setUint32(size - 4, data.length * 8);
+      const h = START.slice(), w = new Int32Array(64), rot = (x, n) => (x >>> n) | (x << (32 - n));
+      for (let at = 0; at < size; at += 64) {
+        for (let i = 0; i < 64; i++) {
+          if (i < 16) { w[i] = view.getInt32(at + i * 4); continue; }
+          const p = w[i - 15], q = w[i - 2];
+          w[i] = w[i - 16] + (rot(p, 7) ^ rot(p, 18) ^ (p >>> 3)) + w[i - 7] + (rot(q, 17) ^ rot(q, 19) ^ (q >>> 10));
+        }
+        let [a, b, c, d, e, f, g, last] = h;
+        for (let i = 0; i < 64; i++) {
+          const t = (last + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+          const u = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+          last = g; g = f; f = e; e = (d + t) | 0; d = c; c = b; b = a; a = (t + u) | 0;
+        }
+        [a, b, c, d, e, f, g, last].forEach((x, i) => { h[i] = (h[i] + x) | 0; });
+      }
+      const out = new DataView(new ArrayBuffer(32));
+      h.forEach((x, i) => out.setInt32(i * 4, x));
+      return new Uint8Array(out.buffer);
+    }
+    function hmac(key, message) { // keys here are always 32 bytes
+      const pad = (x) => { const p = new Uint8Array(64).fill(x); key.forEach((k, i) => { p[i] ^= k; }); return p; };
+      const join = (a, b) => { const c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; };
+      return sha256(join(pad(0x5c), sha256(join(pad(0x36), text(message)))));
+    }
+
+    const big = (h) => BigInt('0x' + h), mod = (x, m) => ((x % m) + m) % m;
+    const P = big('ffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+    const N = big('ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+    const B = big('5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
+    const G = [big('6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
+      big('4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+    function inverse(x) {
+      let [a, b, u, v] = [mod(x, P), P, 1n, 0n];
+      while (a > 1n) { const q = b / a; [a, b, u, v] = [b % a, a, v - q * u, u]; }
+      return mod(u, P);
+    }
+    function add(p, q) {
+      if (!p) return q;
+      if (!q) return p;
+      if (p[0] === q[0] && p[1] !== q[1]) return null;
+      const m = p[0] === q[0] ? (3n * p[0] * p[0] - 3n) * inverse(2n * p[1]) : (q[1] - p[1]) * inverse(q[0] - p[0]);
+      const x = mod(m * m - p[0] - q[0], P);
+      return [x, mod(m * (p[0] - x) - p[1], P)];
+    }
+    function times(p, n) {
+      let sum = null;
+      for (; n; n >>= 1n) { if (n & 1n) sum = add(sum, p); p = add(p, p); }
+      return sum;
+    }
+    const pad = (n) => n.toString(16).padStart(64, '0');
+    function newKeys() {
+      const secret = mod(big(hex(random(40))), N - 1n) + 1n, [x, y] = times(G, secret);
+      return { secret, pub: '04' + pad(x) + pad(y) };
+    }
+    function shared(secret, pub) {
+      if (!/^04[0-9a-f]{128}$/.test(pub)) throw new Error('bad key');
+      const x = big(pub.slice(2, 66)), y = big(pub.slice(66));
+      if (x >= P || y >= P || mod(y * y - x * x * x + 3n * x - B, P)) throw new Error('bad key');
+      return bytes(pad(times([x, y], secret)[0]));
+    }
+
+    /**
+     * Gets this phone let in: with the key from an earlier pairing, or with the PIN.
+     * Feed it every message until it calls done({ device, key }, auth) or fail(reason, stranger).
+     */
+    function enter({ creds, pin, label, say, done, fail }) {
+      const sign = (key, t) => hex(hmac(key, t));
+      let keys, key, proof, greeted = false;
+      return (m) => {
+        if (m.type === 'hi') {
+          greeted = true;
+          if (creds) {
+            key = bytes(creds.key);
+            const nonce = hex(random(16)), about = `\n${m.nonce}\n${nonce}`;
+            proof = sign(key, 'laptop login' + about);
+            say({ type: 'login', device: creds.device, nonce, mac: sign(key, 'phone login' + about) });
+          } else {
+            keys = newKeys();
+            say({ type: 'pair', pub: keys.pub, label });
+          }
+        } else if (m.type === 'pub' && keys) {
+          try { key = hmac(shared(keys.secret, m.pub), `yt-remote pair\n${keys.pub}\n${m.pub}`); } catch { return fail('Pairing failed. Try again.'); }
+          proof = sign(key, 'laptop\n' + pin);
+          say({ type: 'code', mac: sign(key, 'phone\n' + pin) });
+        } else if (m.type === 'auth') {
+          if (!greeted) fail('The laptop has an older YT Remote. Update it, then try again.');
+          else if (!m.ok) fail(m.reason || 'Not allowed');
+          else if (!proof || m.proof !== proof) fail("That laptop couldn't prove it's yours.", true);
+          else done(creds || { device: m.device, key: hex(key) }, m);
+        }
+      };
+    }
+    /** A PIN sent by the laptop, hidden from anyone listening. */
+    function openCode(creds, m) {
+      const mask = new DataView(hmac(bytes(creds.key), 'code\n' + m.salt).buffer).getUint32(0);
+      return String((m.hidden - mask % 1e6 + 1e6) % 1e6).padStart(6, '0');
+    }
+    return { enter, openCode, sha256, hex, text };
+  })();
+  // <<< secure pairing
+
+  // What this phone got when it was paired: { device, key }. A pairing link brings a PIN after the #.
+  let creds = null, pin = null;
+  try { creds = JSON.parse(store.get('creds')); } catch {}
+  store.del('pin'); // from before 1.4
+  {
+    const link = new URLSearchParams(location.hash.slice(1)), moved = /^([0-9a-f]{16})\.([0-9a-f]{64})$/.exec(link.get('device') || '');
+    if (moved) saveCreds({ device: moved[1], key: moved[2] });
+    else if (!creds && /^\d{6}$/.test(link.get('pin') || '')) pin = link.get('pin');
+    if (location.hash || location.search) history.replaceState(null, '', location.pathname); // out of sight and history
   }
+  function saveCreds(c) { creds = c; if (c) store.set('creds', JSON.stringify(c)); else store.del('creds'); }
+  const phoneName = () => (/iPhone|iPad|Android/.exec(navigator.userAgent) || ['Web'])[0] + ' browser';
 
   // ---------- state ----------
-  let ws = null, authFailed = false, reconnectTimer = null;
+  let ws = null, ready = false, authFailed = false, reconnectTimer = null;
   let status = null, timer = null, extConnected = false, queue = [], winVol = null;
   let seeking = false, volHold = 0, lastVolSend = 0;
   let screen = 'remote';
@@ -420,18 +545,39 @@
   // In the browser this page holds the connection. In the Android app, the app does
   // (so the lock screen works too) and passes the messages through.
   let appOnline = false;
-  const online = () => (app ? appOnline : !!ws);
+  const online = () => (app ? appOnline : ready);
   function connect() {
     if (app) return;
-    if (!pin) return showPair();
+    if (!creds && !pin) return showPair();
     if (ws && ws.readyState <= 1) return;
     authFailed = false;
     setConn('', 'Connecting…');
-    const sock = ws = new WebSocket(`ws://${location.host}/remote?pin=${encodeURIComponent(pin)}`);
-    sock.onmessage = (e) => onMessage(JSON.parse(e.data));
+    const sock = ws = new WebSocket(`ws://${location.host}/remote`);
+    let inside = false;
+    const enter = secure.enter({
+      creds, pin, label: phoneName(),
+      say: (m) => sock.send(JSON.stringify(m)),
+      done: (c, m) => {
+        inside = ready = true;
+        pin = null;
+        if (!creds) saveCreds(c);
+        $('pairOverlay').hidden = true;
+        setConn('on', m.name || 'Connected');
+        offerApp();
+      },
+      fail: (reason, stranger) => {
+        if (stranger && creds) return sock.close(); // keep looking for the real one
+        authFailed = true; pin = null;
+        saveCreds(null);
+        sock.close();
+        showPair(reason);
+      },
+    });
+    sock.onmessage = (e) => { const m = JSON.parse(e.data); if (inside) onMessage(m); else enter(m); };
     sock.onclose = () => {
       if (ws !== sock) return;
       ws = null;
+      ready = false;
       if (authFailed) return;
       setConn('off', 'Laptop not reachable. Retrying…');
       clearTimeout(reconnectTimer);
@@ -440,7 +586,7 @@
   }
   function send(msg) {
     if (app && appOnline) { app.send(JSON.stringify(msg)); return true; }
-    if (ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; }
+    if (ready && ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; }
     toast('Not connected to the laptop');
     return false;
   }
@@ -448,10 +594,10 @@
 
   function onMessage(m) {
     switch (m.type) {
-      case 'auth':
-        if (m.ok) { $('pairOverlay').hidden = true; setConn('on', m.name || 'Connected'); offerApp(); }
-        else { authFailed = true; pin = null; store.del('pin'); showPair(m.reason); }
+      case 'auth': // the laptop just disconnected this phone
+        if (!m.ok && !app) { authFailed = true; saveCreds(null); showPair(m.reason); }
         break;
+      case 'code': if (creds) openInApp(secure.openCode(creds, m)); break;
       case 'ext': extConnected = m.connected; if (!m.connected) status = null; render(); break;
       case 'status': status = m.status; render(); break;
       case 'timer':
@@ -490,18 +636,19 @@
   let host = null, finding = null;
   function showHosts(list) {
     if (!host && list.length) host = list[0];
-    if (host && !list.some((h) => h.address === host.address)) list = [host, ...list];
+    const chosen = (h) => h.address === host.address && h.port === host.port;
+    if (host && !list.some(chosen)) list = [host, ...list];
     $('hostList').replaceChildren(...list.map((h) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'hostbtn' + (h.address === host.address ? ' on' : '');
+      b.className = 'hostbtn' + (chosen(h) ? ' on' : '');
       b.textContent = h.name;
       b.addEventListener('click', () => { host = h; showHosts(list); });
       return b;
     }));
     $('pairHelp').textContent = list.length
       ? "Click the YT Remote icon in your laptop's browser and enter the PIN it shows."
-      : 'Looking for your laptop. Make sure the YT Remote server is running and both are on the same Wi-Fi.';
+      : "On the laptop, click the YT Remote icon in the browser and it shows up here. Both have to be on the same Wi-Fi.";
   }
   $('hostToggle').addEventListener('click', () => {
     const typing = $('hostInput').hidden;
@@ -539,19 +686,19 @@
       return app.pair(address, Number(port) || 8787, v);
     }
     pin = v;
-    store.set('pin', pin);
+    $('pairErr').textContent = '';
     connect();
   });
 
   // Offer the permanent address, but only after checking that this phone can really reach it
   async function offerStable(origin) {
-    if (app || !$('appCard').hidden || location.origin === origin || ['localhost', '127.0.0.1'].includes(location.hostname) || store.get('stableNo') === '1') return;
+    if (app || !/^http:\/\/[\w-]+\.local:\d+$/.test(origin) || !$('appCard').hidden || location.origin === origin || ['localhost', '127.0.0.1'].includes(location.hostname) || store.get('stableNo') === '1') return;
     try {
       const res = await fetch(origin + '/ping', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
       if ((await res.text()) !== 'yt-remote') return;
     } catch { return; }
     $('stableCard').hidden = false;
-    $('stableYes').onclick = () => { location.href = `${origin}/?pin=${encodeURIComponent(pin)}`; };
+    $('stableYes').onclick = () => { location.href = `${origin}/#device=${creds.device}.${creds.key}`; };
   }
   $('stableNo').addEventListener('click', () => { store.set('stableNo', '1'); $('stableCard').hidden = true; });
 
@@ -559,11 +706,12 @@
   function offerApp() {
     if (app || !/Android/.test(navigator.userAgent) || store.get('appNo') === '1') return;
     $('appCard').hidden = false;
-    $('appYes').onclick = () => {
-      const q = new URLSearchParams({ host: location.hostname, port: location.port, pin });
-      const fallback = encodeURIComponent('https://github.com/YelloMush/yt-remote/releases/latest');
-      location.href = `intent://pair?${q}#Intent;scheme=ytremote;package=io.github.yellomush.ytremote;S.browser_fallback_url=${fallback};end`;
-    };
+    $('appYes').onclick = () => send({ type: 'code' }); // the app needs a PIN of its own
+  }
+  function openInApp(code) {
+    const q = new URLSearchParams({ host: location.hostname, port: location.port, pin: code });
+    const fallback = encodeURIComponent('https://github.com/YelloMush/yt-remote/releases/latest');
+    location.href = `intent://pair?${q}#Intent;scheme=ytremote;package=io.github.yellomush.ytremote;S.browser_fallback_url=${fallback};end`;
   }
   $('appNo').addEventListener('click', () => { store.set('appNo', '1'); $('appCard').hidden = true; });
 

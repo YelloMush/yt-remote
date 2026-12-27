@@ -183,7 +183,7 @@ class MainActivity : Activity(), Remote.Listener {
         @JavascriptInterface fun unpair() = runOnUiThread { Remote.unpair() }
         @JavascriptInterface fun setVolumeTarget(target: String) = runOnUiThread { Remote.volumeIsLaptop = target == "win" }
 
-        @JavascriptInterface fun discover() = Discovery.find(this@MainActivity, null) { found ->
+        @JavascriptInterface fun discover() = Discovery.find(null, null) { found ->
             if (isDestroyed) return@find
             val list = JSONArray()
             for (l in found) list.put(JSONObject().put("address", l.host).put("port", l.port).put("name", l.name))

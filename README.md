@@ -89,6 +89,7 @@ No ads, no account, no tracking. Your phone talks straight to your laptop over y
 **It just connects**
 
 - The app finds your laptop on the Wi-Fi by itself. Type the 6-digit PIN once and you're paired.
+- See which phones are paired in the extension's popup, and disconnect any of them.
 - If your router gives the laptop a new address, the app finds it again.
 
 ## Screenshots
@@ -128,7 +129,8 @@ five minutes, once.
 **1. The laptop** (Windows, with [Node.js](https://nodejs.org))
 
 - [Download this project](https://github.com/YelloMush/yt-remote/archive/refs/heads/main.zip), unzip it
-  somewhere permanent and double-click **`start.cmd`**. If Windows Firewall asks about Node.js, allow it.
+  somewhere permanent and double-click **`start.cmd`**. If Windows Firewall asks about Node.js, allow it
+  on private networks.
 - In Chrome, Edge, Brave or Opera, open `chrome://extensions`, turn on **Developer mode**, click
   **Load unpacked** and pick the **`extension`** folder.
 
@@ -140,8 +142,8 @@ five minutes, once.
 | **iPhone, or no install** | Click the **YT Remote** icon in the laptop's browser and scan the QR code. The remote opens as a web page you can add to your home screen. The lock-screen controls, volume buttons and sharing need the Android app. |
 | **Build it yourself** | Open the [`android`](android/) folder in Android Studio and press Run. |
 
-**3. Pair them.** On the same Wi-Fi, open the app, tap your laptop and type the PIN shown under the
-**YT Remote** icon in the laptop's browser.
+**3. Pair them.** On the same Wi-Fi, open the app and click the **YT Remote** icon in the laptop's
+browser and type the PIN it shows. The PIN works for five minutes, for one phone.
 
 Starting it with Windows, updating and fixing problems are covered in the [setup guide](docs/SETUP.md).
 
@@ -169,7 +171,7 @@ phone app ──Wi-Fi──> server (Node, on the laptop) ──> browser extens
 | [`extension/`](extension/) | Drives the YouTube tab through YouTube's own player. |
 
 No YouTube API key and no cloud server. Only paired phones can send commands, and only the extension
-on the laptop itself can answer them. The app is about 200 KB.
+on the laptop itself can answer them. How that's protected, and what isn't, is in [SECURITY.md](SECURITY.md). The app is about 200 KB.
 
 `npm test` in `server/` runs the server against a pretend phone and browser.
 
@@ -181,6 +183,7 @@ on the laptop itself can answer them. The app is about 200 KB.
 | v1.1 | Dec 2026 | Fullscreen, the queue, your own feeds, laptop volume and the touchpad |
 | v1.2 | Dec 2026 | The Android app: lock-screen controls, volume buttons, sharing and finding the laptop by itself |
 | v1.3 | Dec 2026 | A new look in liquid glass |
+| v1.4 | Dec 2026 | Safer pairing, and a popup that manages your phones |
 | next | maybe | More ideas are in [IDEAS.md](IDEAS.md) |
 
 What changed in each version is in the [changelog](CHANGELOG.md).

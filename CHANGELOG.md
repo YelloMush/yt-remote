@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.0 · 2026-12-27 · Safer pairing
+
+**Update the laptop and the phone together, then pair once more.** The steps are in the [setup guide](docs/SETUP.md#good-to-know).
+
+- The PIN now works for five minutes and one phone, instead of forever. Each phone then gets its own secret key, which never travels over the Wi-Fi.
+- A new popup for the extension: see which phones are paired, add one, or disconnect one.
+- The extension asks for less: it can only see YouTube, not your other tabs. It checks the page less often while your phone's screen is off.
+- With the extension in two browsers, they no longer fight over the connection. You choose which one to use.
+- Fixed: a malformed request could stop the server.
+- Fixed: other browser extensions could ask the server for the PIN, and websites that knew it could connect.
+- Fixed: adding a huge amount of time to the sleep timer could set it off at once.
+- What's protected and what isn't is written down in [SECURITY.md](SECURITY.md).
+
 ## v1.3.0 · 2026-12-25 · Liquid glass
 
 - A new look in glass: the video's artwork softly lights the whole screen, and the tab bar, mini player and dialogs float over it and bend what scrolls beneath them.

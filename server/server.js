@@ -12,55 +12,46 @@ const os = require('os');
 const { WebSocketServer } = require('ws');
 const { monitorOff, sleepPC, SystemVolume } = require('./windows');
 const { extractVideoId, collectVideos, relatedVideos, ytSearch, ytRelated } = require('./youtube');
-const { pairInfo, printPairInfo, qrMatrix, stableOrigin } = require('./lan');
+const { isNearby, isHomeHost, pairInfo, printPairInfo, qrMatrix, stableOrigin } = require('./lan');
+const { Pairing } = require('./pairing');
 
 const PORT = Number(process.env.PORT) || 8787;
 const CONFIG_PATH = process.env.YT_REMOTE_CONFIG || path.join(__dirname, 'config.json');
 const PUBLIC_DIR = path.join(__dirname, '..', 'remote');
+const ERROR_LOG = path.join(path.dirname(CONFIG_PATH), 'error.log');
+// The browser extension's ID, fixed by the "key" in its manifest. Other extensions are turned away.
+const EXTENSIONS = ['miihjnihjfcojjfdgebgfdikkoiciald'];
 
 // One bad moment shouldn't leave you without a remote at night: note it down and carry on
 process.on('uncaughtException', (e) => {
   console.error(e);
-  try { fs.appendFileSync(path.join(__dirname, 'error.log'), `${new Date().toISOString()} ${e && e.stack || e}\n\n`); } catch {}
+  try {
+    const full = fs.existsSync(ERROR_LOG) && fs.statSync(ERROR_LOG).size > 200_000; // start over rather than grow forever
+    fs[full ? 'writeFileSync' : 'appendFileSync'](ERROR_LOG, `${new Date().toISOString()} ${e && e.stack || e}\n\n`);
+  } catch {}
 });
 function parse(raw) {
   try { const m = JSON.parse(raw); return m && typeof m === 'object' ? m : null; } catch { return null; }
 }
 
-// ---------- config / PIN ----------
+// ---------- config + paired phones ----------
 function loadConfig() {
   let cfg = {};
-  let changed = false;
-  try { cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { /* first run */ }
-  if (!cfg.pin || !/^\d{6}$/.test(cfg.pin)) {
-    cfg.pin = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-    changed = true;
-  }
-  // lets the phone app recognise this laptop again after its address changes
-  if (!cfg.id) { cfg.id = crypto.randomUUID(); changed = true; }
-  if (changed) fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2));
+  try { cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) || {}; } catch { /* first run */ }
+  const before = JSON.stringify(cfg);
+  if (!cfg.id) cfg.id = crypto.randomUUID();
+  if (!Array.isArray(cfg.devices)) cfg.devices = [];
+  delete cfg.pin; // before 1.4 one fixed PIN let every phone in
+  if (JSON.stringify(cfg) !== before) saveConfig(cfg);
   return cfg;
 }
+function saveConfig(cfg) {
+  // written next to it first, so a crash halfway can't lose the paired phones
+  fs.writeFileSync(CONFIG_PATH + '.new', JSON.stringify(cfg, null, 2));
+  fs.renameSync(CONFIG_PATH + '.new', CONFIG_PATH);
+}
 const config = loadConfig();
-
-function pinOk(pin) {
-  const a = Buffer.from(String(pin || ''));
-  const b = Buffer.from(config.pin);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-// Simple brute-force guard: 10 wrong PINs per IP -> locked for 5 minutes
-const failures = new Map(); // ip -> { count, until }
-function isLocked(ip) {
-  const f = failures.get(ip);
-  return f && f.until > Date.now();
-}
-function recordFailure(ip) {
-  const f = failures.get(ip) || { count: 0, until: 0 };
-  f.count += 1;
-  if (f.count >= 10) { f.until = Date.now() + 5 * 60_000; f.count = 0; }
-  failures.set(ip, f);
-}
+const pairing = new Pairing(config, () => saveConfig(config));
 
 // ---------- static files ----------
 const STATIC = {
@@ -70,27 +61,53 @@ const STATIC = {
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
 };
 
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
+// What the phone page may load and do, in case something unexpected ever ends up in it
+function pageRules(html) {
+  // browsers read Windows line endings as plain ones before they check
+  const scripts = [...html.toString().replace(/\r\n/g, '\n').matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
+  return `default-src 'none'; script-src ${scripts}; style-src 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; `
+    + `connect-src 'self' ws: http://*.local:*; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+}
+function parseUrl(req) {
+  try { return new URL(req.url, 'http://x'); } catch { return null; }
+}
+
+const server = http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, (req, res) => {
+  const url = parseUrl(req);
+  const end = (code, text, headers) => {
+    res.writeHead(code, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff', ...headers });
+    res.end(text);
+  };
+  if (!url || !isHomeHost(req.headers.host)) return end(400, 'Bad request');
   if (url.pathname === '/ping') {
     // lets the phone page test whether the permanent address works before offering it
-    res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
-    return res.end('yt-remote');
+    const origin = req.headers.origin || '';
+    const ours = isHomeHost(origin.replace(/^http:\/\//, ''));
+    return end(200, 'yt-remote', ours ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {});
+  }
+  if (url.pathname === '/pair' && req.method === 'POST') {
+    // show-qr.cmd on this laptop. Web pages can't send that header here without being allowed to.
+    if (!isLoopback(req.socket.remoteAddress) || req.headers.origin || req.headers['x-yt-remote'] !== 'show-qr') return end(403, 'Forbidden');
+    return end(200, pairing.open());
   }
   const entry = STATIC[url.pathname];
-  if (!entry || req.method !== 'GET') {
-    res.writeHead(404, { 'Content-Type': 'text/plain' });
-    return res.end('Not found');
-  }
+  if (!entry || req.method !== 'GET') return end(404, 'Not found');
   fs.readFile(path.join(PUBLIC_DIR, entry[0]), (err, data) => {
-    if (err) { res.writeHead(500); return res.end('Missing file'); }
-    res.writeHead(200, { 'Content-Type': entry[1], 'Cache-Control': 'no-cache' });
-    res.end(data);
+    if (err) return end(500, 'Missing file');
+    end(200, data, {
+      'Content-Type': entry[1], 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer',
+      ...(entry[0] === 'index.html' ? { 'Content-Security-Policy': pageRules(data) } : {}),
+    });
   });
 });
+server.maxConnections = 200;
+server.on('connection', (socket) => { if (!isNearby(socket.remoteAddress)) socket.destroy(); });
+server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); });
 
 // ---------- WebSockets ----------
-const wss = new WebSocketServer({ noServer: true });
+const phones = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+const browsers = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 }); // whole YouTube pages
 let ext = null;              // the Chrome extension socket
 const remotes = new Set();   // phone sockets
 let lastStatus = null;       // latest player status from the extension
@@ -116,9 +133,17 @@ function sendExt(msg, replyTo) {
   return true;
 }
 
-// Ask the extension to stream status only when someone needs it
+// Ask the extension to stream status only when someone needs it, and less often while no phone's screen
+// is on. Near the end of a video it matters again, for the queue and the timer.
+let watchSent = '';
 function updateWatch() {
-  sendExt({ type: 'watch', on: remotes.size > 0 || !!timer || queue.length > 0 });
+  const on = remotes.size > 0 || !!timer || queue.length > 0;
+  const s = lastStatus || {};
+  const ending = s.duration > 0 && (s.duration - s.currentTime) / (s.rate || 1) < 15;
+  const every = ending || [...remotes].some((r) => !r.quiet) ? 1000 : 5000;
+  const now = on + ' ' + every;
+  if (now === watchSent) return;
+  if (sendExt({ type: 'watch', on, every })) watchSent = now;
 }
 
 // Load a YouTube page through the logged-in browser, so the lists are the user's own
@@ -175,39 +200,100 @@ function queueItem(v) {
   return { videoId: v.videoId, title: text(v.title), channel: text(v.channel), length: text(v.length) };
 }
 
+const MAX_WAITING = 20, MAX_WAITING_EACH = 5; // connections that haven't proven who they are
+const waiting = new Map(); // ip -> how many
+
 server.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url, 'http://x');
+  socket.on('error', () => {});
+  const url = parseUrl(req);
   const ip = req.socket.remoteAddress;
+  const origin = req.headers.origin;
+  const refuse = (what) => socket.end(`HTTP/1.1 ${what}\r\nConnection: close\r\n\r\n`);
+  if (!url || !isHomeHost(req.headers.host)) return refuse('400 Bad Request');
 
   if (url.pathname === '/ext') {
-    const origin = req.headers.origin || '';
-    // Only the extension, only from this machine (web pages can't fake the Origin header)
-    if (!isLoopback(ip) || !origin.startsWith('chrome-extension://')) {
-      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
-      return socket.destroy();
-    }
-    return wss.handleUpgrade(req, socket, head, (ws) => onExt(ws));
-  }
-
-  if (url.pathname === '/remote') {
-    return wss.handleUpgrade(req, socket, head, (ws) => {
-      if (isLocked(ip)) {
-        send(ws, { type: 'auth', ok: false, reason: 'Too many wrong PINs. Try again in a few minutes.' });
-        return ws.close(4001);
-      }
-      if (!pinOk(url.searchParams.get('pin'))) {
-        recordFailure(ip);
-        send(ws, { type: 'auth', ok: false, reason: 'Wrong PIN' });
-        return ws.close(4001);
-      }
-      failures.delete(ip);
-      onRemote(ws);
+    // Only our extension, only from this machine (web pages and other extensions can't fake the Origin header)
+    const known = EXTENSIONS.concat(config.extensions || []).some((id) => origin === 'chrome-extension://' + id);
+    if (!isLoopback(ip) || !known) return refuse('403 Forbidden');
+    return browsers.handleUpgrade(req, socket, head, (ws) => {
+      // With two browsers open, the first one stays until you pick the other in its popup
+      if (ext && ext.readyState === 1 && !url.searchParams.has('take')) return ws.close(4000, 'busy');
+      onExt(ws);
     });
   }
 
-  socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
-  socket.destroy();
+  if (url.pathname === '/remote') {
+    // Browsers say which page is connecting: it has to be ours. The app doesn't send this.
+    if (origin && origin !== 'http://' + req.headers.host) return refuse('403 Forbidden');
+    const mine = waiting.get(ip) || 0;
+    if (mine >= MAX_WAITING_EACH || [...waiting.values()].reduce((a, b) => a + b, 0) >= MAX_WAITING) return refuse('503 Busy');
+    return phones.handleUpgrade(req, socket, head, (ws) => greetPhone(ws, ip, url.searchParams.has('pin')));
+  }
+  refuse('404 Not Found');
 });
+
+// Nothing is sent to or accepted from a phone until it has proven itself
+function greetPhone(ws, ip, old) {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('error', () => {});
+  if (old) {
+    send(ws, { type: 'auth', ok: false, reason: 'YT Remote was updated on the laptop. Update it on this phone too, then pair again.' });
+    return ws.close(4001);
+  }
+  waiting.set(ip, (waiting.get(ip) || 0) + 1);
+  let done = false;
+  const settle = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(limit);
+    const left = waiting.get(ip) - 1;
+    if (left > 0) waiting.set(ip, left); else waiting.delete(ip);
+  };
+  const limit = setTimeout(() => ws.terminate(), 15_000);
+  const visitor = pairing.greet();
+  const listen = (raw) => {
+    const msg = parse(raw);
+    if (!msg) return ws.terminate();
+    const { reply, device, fresh, end } = visitor.answer(msg);
+    if (!device) {
+      send(ws, reply);
+      if (end) ws.close(4001);
+      return;
+    }
+    ws.off('message', listen);
+    settle();
+    ws.device = device;
+    send(ws, { ...reply, id: config.id, name: config.name || os.hostname() });
+    if (fresh) sendExt({ type: 'paired', name: device.name });
+    onRemote(ws);
+  };
+  ws.on('message', listen);
+  ws.on('close', settle);
+  send(ws, visitor.hi);
+}
+
+// ---------- the popup's list of phones ----------
+function sendDevices() {
+  const online = new Set([...remotes].map((r) => r.device.id));
+  sendExt({
+    type: 'devices',
+    devices: config.devices.map((d) => ({ id: d.id, name: d.name, seen: d.seen, online: online.has(d.id) })),
+  });
+}
+function forget(ids) {
+  for (const id of ids) pairing.forget(id);
+  for (const r of remotes) {
+    if (!ids.includes(r.device.id)) continue;
+    send(r, { type: 'auth', ok: false, reason: 'This phone was disconnected from the laptop. Pair it again.' });
+    r.close(4001);
+  }
+  sendDevices();
+}
+function sendPairInfo(ws, fresh) {
+  const info = pairInfo(PORT, pairing.open(fresh));
+  send(ws, { type: 'pair', ...info, matrix: qrMatrix(info.url) });
+}
 
 // Phones with the screen off ask for "quiet": only real changes, not the position every second
 let statusAt = 0;
@@ -223,16 +309,19 @@ function isNews(prev, next) {
 }
 
 function onExt(ws) {
-  if (ext && ext !== ws) ext.terminate();
+  if (ext && ext !== ws) ext.close(4000, 'busy');
   ext = ws;
+  watchSent = '';
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('error', () => {});
   console.log('[ext] connected');
   broadcast({ type: 'ext', connected: true });
   updateWatch();
+  sendDevices();
 
   ws.on('message', (raw) => {
-    const msg = parse(raw); if (!msg) return;
+    const msg = parse(raw); if (!msg || ext !== ws) return;
     if (msg.type === 'status') {
       const news = isNews(lastStatus, msg.status);
       lastStatus = msg.status;
@@ -240,11 +329,18 @@ function onExt(ws) {
       for (const r of remotes) if (r.readyState === 1 && (news || !r.quiet)) r.send(data);
       onStatusForTimer(lastStatus);
       onStatusForQueue(lastStatus);
+      updateWatch();
     } else if (msg.type === 'page') {
       onPage(msg);
     } else if (msg.type === 'pair') {
-      const info = pairInfo(PORT, config.pin);
-      send(ws, { type: 'pair', ...info, matrix: qrMatrix(info.url) });
+      sendPairInfo(ws, msg.fresh);
+    } else if (msg.type === 'devices') {
+      sendDevices();
+    } else if (msg.type === 'forget') {
+      forget([String(msg.id)]);
+    } else if (msg.type === 'forgetAll') {
+      pairing.close();
+      forget(config.devices.map((d) => d.id));
     } else if (msg.type === 'toast') {
       broadcast({ type: 'toast', text: String(msg.text).slice(0, 200) });
     }
@@ -274,21 +370,23 @@ function sendState(ws) {
 
 function onRemote(ws) {
   remotes.add(ws);
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
-  send(ws, { type: 'auth', ok: true, id: config.id, name: config.name || os.hostname() });
   sendState(ws);
   winVolume.start();
   updateWatch();
+  sendDevices();
 
   ws.on('message', async (raw) => {
-    const msg = parse(raw); if (!msg) return;
+    const msg = parse(raw); if (!msg || !remotes.has(ws)) return;
     switch (msg.type) {
       case 'hello': // the app's screen just opened and needs everything again
         sendState(ws);
         break;
       case 'quiet':
         ws.quiet = !!msg.on;
+        updateWatch();
+        break;
+      case 'code': // moving from the phone's browser to the app: a PIN for the app
+        send(ws, pairing.codeFor(ws.device));
         break;
       case 'cmd':
         if (msg.cmd === 'next' && queue.length) { playNextQueued(ws); break; }
@@ -355,6 +453,7 @@ function onRemote(ws) {
     remotes.delete(ws);
     if (!remotes.size) winVolume.stopSoon();
     updateWatch();
+    sendDevices();
   });
 }
 
@@ -390,7 +489,7 @@ async function sendFeed(ws, kind) {
 
 // heartbeat: drop dead sockets (phone went to sleep etc.)
 setInterval(() => {
-  for (const ws of wss.clients) {
+  for (const ws of [...phones.clients, ...browsers.clients]) {
     if (!ws.isAlive) { ws.terminate(); continue; }
     ws.isAlive = false;
     ws.ping();
@@ -448,7 +547,8 @@ function addToTimer(minutes, ws) {
   }
   clearTimerHandles();
   if (timer.fadeFrom != null) { sendExt({ type: 'cmd', cmd: 'setVolume', value: timer.fadeFrom }); timer.fadeFrom = null; }
-  timer.endsAt = Math.max(timer.endsAt, Date.now()) + minutes * 60_000;
+  const add = Math.min(Math.max(minutes, 1), 600) * 60_000;
+  timer.endsAt = Math.min(Math.max(timer.endsAt, Date.now()) + add, Date.now() + 600 * 60_000);
   scheduleMinutesTimer();
   broadcast({ type: 'timer', timer: timerPublic() });
 }
@@ -517,10 +617,12 @@ function fireTimer() {
 }
 
 // ---------- discovery ----------
-// The phone app asks the whole Wi-Fi "yt-remote?", and this answers with where to connect.
+// The app asks the whole Wi-Fi "yt-remote?", and this answers with where to connect. Strangers get no answer:
+// only a phone that's already paired (it adds its device id), or any phone while a PIN is being shown.
 const finder = dgram.createSocket('udp4');
 finder.on('message', (data, from) => {
-  if (data.toString() !== 'yt-remote?') return;
+  const m = /^yt-remote\?(?: ([0-9a-f]{16}))?$/.exec(data.toString('latin1', 0, 64));
+  if (!m || !isNearby(from.address) || !(pairing.isOpen || pairing.knows(m[1]))) return;
   finder.send(JSON.stringify({ app: 'yt-remote', id: config.id, name: config.name || os.hostname(), port: PORT }), from.port, from.address);
 });
 finder.on('error', (e) => { console.error('[discovery]', e.message); finder.close(); });
@@ -533,5 +635,6 @@ server.on('error', (e) => {
 });
 server.listen(PORT, '0.0.0.0', () => {
   console.log('\n  yt-remote is running\n');
-  printPairInfo(PORT, config.pin);
+  // started in a window: show how to pair. In the background, the extension's popup and show-qr.cmd do that.
+  if (process.stdout.isTTY) printPairInfo(PORT, pairing.open());
 });

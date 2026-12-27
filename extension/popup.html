@@ -1,31 +1,80 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>YT Remote</title>
   <style>
-    body { font: 13px system-ui, sans-serif; margin: 0; padding: 14px; width: 230px; background: #111; color: #eee; }
-    h1 { font-size: 14px; margin: 0 0 10px; }
-    .row { display: flex; align-items: center; gap: 8px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #777; }
-    .dot.on { background: #3ecf6e; }
-    .dot.off { background: #e5484d; }
-    p { color: #aaa; margin: 10px 0 0; line-height: 1.4; }
-    code { color: #ddd; }
-    canvas { display: block; width: 100%; margin-top: 12px; border-radius: 8px; image-rendering: pixelated; }
-    .pin { font-size: 26px; letter-spacing: 6px; color: #fff; text-align: center; margin-top: 12px; }
-    .link { color: #ddd; user-select: all; word-break: break-all; }
+    :root { color-scheme: dark; --red: #e8453c; --muted: #a9a7b4; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; padding: 16px; width: 300px; color: #fff; font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(130% 70% at 100% 0, #5b2230 0, transparent 60%), radial-gradient(120% 70% at 0 100%, #1d3566 0, transparent 60%), #0e0d13;
+    }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    header img { width: 32px; height: 32px; }
+    h1 { font-size: 15px; margin: 0; line-height: 1.2; }
+    .state { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #777; flex: none; }
+    .dot.on { background: #34c759; }
+    .dot.off { background: #ff5a50; }
+    .glass {
+      border-radius: 20px; padding: 14px; margin-top: 10px; border: 1px solid rgba(255,255,255,.16); border-top-color: rgba(255,255,255,.34);
+      background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    }
+    .glass p { margin: 0; color: #d4d2dc; }
+    h2 { font-size: 12px; font-weight: 600; margin: 0 0 6px; color: var(--muted); }
+    button {
+      font: inherit; font-weight: 600; color: #fff; border: 0; border-radius: 999px; padding: 9px 14px; cursor: pointer;
+      background: rgba(255,255,255,.13); transition: background .15s, transform .15s;
+    }
+    button:hover { background: rgba(255,255,255,.2); }
+    button:active { transform: scale(.97); }
+    button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .main { background: linear-gradient(#f05a50, #d83a32); width: 100%; margin-top: 12px; }
+    .main:hover { background: linear-gradient(#f56a60, #e0443b); }
+    .quiet { background: none; color: var(--muted); font-weight: 500; width: 100%; margin-top: 6px; }
+    .quiet:hover { background: rgba(255,255,255,.08); color: #fff; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+    li + li { border-top: 1px solid rgba(255,255,255,.1); }
+    li div { flex: 1; min-width: 0; }
+    li b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li small { color: var(--muted); }
+    li button { padding: 5px 11px; font-size: 12px; }
+    .pin { font-size: 34px; font-weight: 300; letter-spacing: 7px; text-indent: 7px; text-align: center; font-variant-numeric: tabular-nums; user-select: all; }
+    canvas { display: block; width: 168px; margin: 10px auto; border-radius: 14px; image-rendering: pixelated; }
+    .or { text-align: center; }
+    .link { color: var(--muted); font-size: 12px; text-align: center; user-select: all; word-break: break-all; margin-top: 4px !important; }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    .row button { flex: 1; }
+    code { color: #fff; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
   </style>
 </head>
 <body>
-  <h1>YT Remote</h1>
-  <div class="row"><span id="dot" class="dot"></span><span id="label">Checking…</span></div>
-  <div id="pair" hidden>
-    <canvas id="qr"></canvas>
-    <p class="pin" id="pin"></p>
-    <p>Enter this PIN in the phone app, or scan the code to use the remote in your phone's browser.</p>
-    <p class="link" id="url"></p>
+  <header>
+    <img src="icons/128.png" alt="">
+    <div><h1>YT Remote</h1><div class="state" role="status"><span id="dot" class="dot"></span><span id="label">Checking…</span></div></div>
+  </header>
+
+  <div id="note" class="glass" hidden><p id="noteText"></p><button id="take" class="main" hidden>Use this browser</button></div>
+
+  <div id="phones" class="glass" hidden>
+    <h2 id="phonesTitle">Paired phones</h2>
+    <ul id="list"></ul>
+    <button id="add" class="main">Pair another phone</button>
+    <button id="all" class="quiet">Disconnect all phones</button>
   </div>
-  <p id="hint"></p>
+
+  <div id="pair" class="glass" hidden>
+    <h2>Type this PIN in the phone app</h2>
+    <div class="pin" id="pin"></div>
+    <p class="or">or scan this with your phone's camera</p>
+    <canvas id="qr" role="img" aria-label="QR code for pairing"></canvas>
+    <p class="link" id="url"></p>
+    <div class="row"><button id="fresh">New PIN</button><button id="done">Done</button></div>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

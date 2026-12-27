@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -61,7 +62,11 @@ object Remote {
         get() = prefs.getBoolean("volumeIsLaptop", false)
         set(value) = prefs.edit().putBoolean("volumeIsLaptop", value).apply()
 
-    val paired get() = prefs.contains("pin")
+    private var pin: String? = null // only while pairing
+    private var note: String? = null // why the phone isn't paired
+    private val creds: Creds?
+        get() = prefs.getString("key", null)?.let { Creds(prefs.getString("device", "").orEmpty(), it) }
+    val paired get() = pin != null || prefs.contains("key")
     val laptopName: String get() = prefs.getString("name", null) ?: "Laptop"
     val playing get() = status?.optString("state").let { it == "playing" || it == "buffering" }
     val volume get() = if (volumeIsLaptop) laptopVolume else status?.optInt("volume")
@@ -70,6 +75,10 @@ object Remote {
         if (::context.isInitialized) return
         context = ctx.applicationContext
         prefs = context.getSharedPreferences("remote", Context.MODE_PRIVATE)
+        if (prefs.contains("pin")) { // paired before 1.4
+            clear()
+            note = "Pairing is safer now. Please pair once more."
+        }
         context.getSystemService(ConnectivityManager::class.java)
             .registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
@@ -97,8 +106,9 @@ object Remote {
     }
 
     fun pair(host: String, port: Int, pin: String) {
-        prefs.edit().putString("host", host).putInt("port", port).putString("pin", pin)
-            .remove("id").putString("name", host).apply()
+        clear()
+        prefs.edit().putString("host", host).putInt("port", port).putString("name", host).apply()
+        this.pin = pin
         drop()
         wanted = true
         attempt = 0
@@ -106,10 +116,16 @@ object Remote {
     }
 
     fun unpair(reason: String? = null) {
-        prefs.edit().remove("pin").remove("host").remove("id").remove("name").apply()
+        clear()
+        note = reason
         drop()
         main.removeCallbacks(retry)
-        setState(State.UNPAIRED, reason)
+        setState(State.UNPAIRED)
+    }
+
+    private fun clear() {
+        pin = null
+        prefs.edit().remove("pin").remove("host").remove("id").remove("name").remove("device").remove("key").apply()
     }
 
     private fun drop() {
@@ -125,20 +141,31 @@ object Remote {
 
     private fun connect() {
         main.removeCallbacks(retry)
-        val pin = prefs.getString("pin", null) ?: return
+        if (!paired) return
         val host = prefs.getString("host", null) ?: return
         if (attempt == 0) setState(State.CONNECTING)
         socket?.cancel()
         val request = try {
-            Request.Builder().url("http://$host:${prefs.getInt("port", 8787)}/remote?pin=$pin").build()
+            Request.Builder().url("http://$host:${prefs.getInt("port", 8787)}/remote").build()
         } catch (_: IllegalArgumentException) {
             return unpair("That address doesn't look right")
         }
-        lateinit var mine: WebSocket
-        mine = http.newWebSocket(request, object : WebSocketListener() {
+        // Until both sides have proven themselves, nothing else is listened to
+        val entrance = Entrance(creds, pin, Build.MODEL ?: "Phone")
+        val mine = http.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val json = try { JSONObject(text) } catch (_: Exception) { return }
-                main.post { if (socket === webSocket) receive(json) }
+                main.post {
+                    if (socket !== webSocket) return@post
+                    if (entrance.result is Entrance.In) return@post receive(json)
+                    entrance.next(json)?.let { webSocket.send(it.toString()) }
+                    when (val r = entrance.result) {
+                        is Entrance.In -> entered(r)
+                        // something else at the laptop's old address: keep the key, keep looking
+                        is Entrance.Refused -> if (r.stranger && creds != null) { webSocket.cancel(); lost(webSocket) } else unpair(r.reason)
+                        null -> { }
+                    }
+                }
             }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { main.post { lost(webSocket) } }
@@ -152,12 +179,12 @@ object Remote {
         drop()
         if (!paired) return
         // Never got through since pairing: more likely a wrong address than a sleeping laptop
-        if (!prefs.contains("id")) return unpair("Couldn't reach that laptop. Is the server running, on the same Wi-Fi?")
+        if (!prefs.contains("key")) return unpair("Couldn't reach that laptop. Is the server running, on the same Wi-Fi?")
         attempt++
         setState(State.SEARCHING)
         if (!wanted) return
         // The router may have moved the laptop to a new address: ask the Wi-Fi where it is now
-        Discovery.find(context, prefs.getString("host", null)) { found ->
+        Discovery.find(prefs.getString("host", null), creds?.device) { found ->
             val id = prefs.getString("id", null)
             val here = found.firstOrNull { it.id == id }
             if (here == null || socket != null || !wanted) return@find
@@ -168,18 +195,23 @@ object Remote {
         main.postDelayed(retry, minOf(3000L * attempt, if (quiet) 60_000L else 10_000L))
     }
 
+    private fun entered(r: Entrance.In) {
+        attempt = 0
+        pin = null
+        note = null
+        prefs.edit().putString("device", r.creds.device).putString("key", r.creds.key)
+            .putString("id", r.auth.optString("id", "?")).putString("name", r.auth.optString("name", laptopName)).apply()
+        setState(State.OPEN)
+        if (quiet) quiet = true
+        val now = SystemClock.elapsedRealtime()
+        for ((msg, since) in waiting) if (now - since < 20_000) post(msg)
+        waiting.clear()
+        tell(r.auth)
+    }
+
     private fun receive(json: JSONObject) {
         when (json.optString("type")) {
-            "auth" -> {
-                if (!json.optBoolean("ok")) return unpair(json.optString("reason", "Wrong PIN"))
-                attempt = 0
-                prefs.edit().putString("id", json.optString("id", "?")).putString("name", json.optString("name", laptopName)).apply()
-                setState(State.OPEN)
-                if (quiet) quiet = true
-                val now = SystemClock.elapsedRealtime()
-                for ((msg, since) in waiting) if (now - since < 20_000) post(msg)
-                waiting.clear()
-            }
+            "auth" -> if (!json.optBoolean("ok")) return unpair(json.optString("reason")) // disconnected from the laptop's side
             "status" -> status = json.optJSONObject("status")
             "ext" -> if (!json.optBoolean("connected")) status = null
             "winVolume" -> laptopVolume = json.optInt("volume")
@@ -188,14 +220,14 @@ object Remote {
         tell(json)
     }
 
-    private fun setState(s: State, reason: String? = null) {
+    private fun setState(s: State) {
         if (state == State.OPEN && s != State.OPEN) closedSince = SystemClock.elapsedRealtime()
         state = s
-        tell(connInfo(reason))
+        tell(connInfo())
     }
 
-    fun connInfo(reason: String? = null): JSONObject = JSONObject()
-        .put("type", "app:conn").put("state", state.name.lowercase()).put("name", laptopName).putOpt("reason", reason)
+    fun connInfo(): JSONObject = JSONObject()
+        .put("type", "app:conn").put("state", state.name.lowercase()).put("name", laptopName).putOpt("reason", note)
 
     // ---------- sending ----------
     fun post(json: JSONObject): Boolean = state == State.OPEN && socket?.send(json.toString()) == true
