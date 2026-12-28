@@ -49,8 +49,9 @@ Share → *Add to Home Screen* on iPhone.
   battery. Open the app to bring them back.
 - **Updating:** replace the files, restart the server, and press the reload arrow on YT Remote in
   `chrome://extensions`. Install a newer APK over the old one; you stay paired.
-- **Updating to 1.4:** update the laptop and the phone together, then pair once more. If the extension's icon keeps
-  saying `off`, remove YT Remote in `chrome://extensions` and load the `extension` folder again.
+- **Updating to 1.4:** update the laptop and the phone together, then pair once more. Load the extension
+  again with **Load unpacked**, because the browser drops the old one when it restarts. Later updates only need the
+  reload arrow.
 
 ## If something doesn't work
 

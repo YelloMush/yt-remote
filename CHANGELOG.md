@@ -2,7 +2,7 @@
 
 ## v1.4.0 · 2026-12-27 · Safer pairing
 
-**Update the laptop and the phone together, then pair once more.** The steps are in the [setup guide](docs/SETUP.md#good-to-know).
+**Update the laptop and the phone together, load the extension again, then pair once more.** The steps are in the [setup guide](docs/SETUP.md#good-to-know).
 
 - The PIN now works for five minutes and one phone, instead of forever. Each phone then gets its own secret key, which never travels over the Wi-Fi.
 - A new popup for the extension: see which phones are paired, add one, or disconnect one.
